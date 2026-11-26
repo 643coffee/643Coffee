@@ -1,0 +1,3 @@
+// Pas de cache des commandes ni des coordonnées clients.
+self.addEventListener('push',event=>{let d={};try{d=event.data?.json()||{}}catch{};event.waitUntil(self.registration.showNotification('643 Coffee & Co',{body:typeof d.body==='string'?d.body:'Nouvelle commande. Ouvre ton espace de gestion.',icon:'./icon-192.png',tag:d.tag||'coffee643',data:{url:new URL('./?admin=1',self.registration.scope).href}}));});
+self.addEventListener('notificationclick',event=>{event.notification.close();event.waitUntil((async()=>{const url=new URL('./?admin=1',self.registration.scope).href;const all=await clients.matchAll({type:'window',includeUncontrolled:true});for(const c of all){if(c.url===url){await c.focus();return;}}await clients.openWindow(url);})());});
