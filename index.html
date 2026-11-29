@@ -62,4 +62,684 @@ $('disablepush').onclick=async()=>{try{const reg=await pushReg(),sub=await reg.p
 $('testpush').onclick=async()=>{try{if(!session||demo)throw Error('Connecte-toi au projet configuré.');await api('/rest/v1/rpc/coffee643_test_push',{method:'POST',body:'{}'},true);msg('pushstatus','Test mis en file d’attente. Vérifie la réception lorsque ton téléphone est verrouillé.')}catch(e){msg('pushstatus',e.message,true)}};
 
 if(isAdmin){$('client').hidden=true;$('sticky').hidden=true;$('admin').hidden=false;$('banner').textContent=demo?'APERÇU ADMIN — identifiants fictifs uniquement.':'Espace réservé à la gestion du food truck.';setInterval(refreshOrders,15000)}else{loadPublic();try{tracking=localStorage.getItem('coffee643_tracking')}catch{}track();setInterval(()=>{if(!busy){loadPublic();track()}},30000)}
-</script></body></html>
+
+</script>
+<style>
+:root {
+  --accent: #65402b;
+  --bg: #faf3e9;
+  --ink: #51301f;
+}
+#client .panel {
+  border-radius: 16px;
+}
+#client #tabs {
+  display: none;
+}
+#client #menu {
+  display: block;
+}
+#client .category-grid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 8px;
+}
+#client .category-button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 9px;
+  min-height: 68px;
+  padding: 10px;
+  background: #eadac7;
+  color: #51301f;
+  border-radius: 13px;
+  font: bold 16px Georgia,serif;
+}
+#client .category-button small {
+  display: block;
+  font: 11px Arial,sans-serif;
+  margin-top: 4px;
+}
+#client .menu-icon {
+  width: 29px;
+  height: 29px;
+  flex-shrink: 0;
+}
+#client .product-button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 9px;
+  width: 100%;
+  min-height: 60px;
+  padding: 9px;
+  margin-bottom: 6px;
+  border: 1px solid #e4d2bc;
+  border-radius: 12px;
+  background: #fffaf3;
+  color: #51301f;
+}
+#client .product-button strong {
+  font: bold 16px Georgia,serif;
+}
+#client .product-button small {
+  display: block;
+  font-size: 11px;
+  margin-top: 3px;
+}
+#client .product-price {
+  margin-left: auto;
+  white-space: nowrap;
+  font-weight: bold;
+  font-size: 14px;
+}
+#client .back-button {
+  background: transparent;
+  color: #65402b;
+  padding: 5px 0;
+  min-height: 38px;
+}
+#client .item {
+  background: #fffaf3;
+  border-radius: 14px;
+}
+#client .item h3 {
+  font: bold 21px Georgia,serif;
+}
+#client .option-group {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+#client .option-group button {
+  flex: 1;
+  min-height: 42px;
+  padding: 8px;
+  background: #efe0ce;
+  color: #51301f;
+  border: 1px solid #c7ae96;
+  font-size: 13px;
+}
+#client .option-group button.active {
+  background: #65402b;
+  color: white;
+}
+#client .quantity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #eadac7;
+  border-radius: 10px;
+}
+#client .quantity button {
+  background: transparent;
+  color: #51301f;
+  padding: 8px 12px;
+}
+#client .add-product {
+  flex: 1;
+  min-height: 44px;
+}
+#client #catalog {
+  background: transparent;
+  border: 0;
+  padding: 8px;
+  margin: 8px 0;
+}
+#client #catalog h2 {
+  margin: 5px 0 10px;
+}
+body.client-mobile main {
+  max-width: 500px;
+  padding: 10px 12px 85px;
+}
+body.client-mobile header {
+  background: linear-gradient(145deg,#f8eddf,#e9d7c2);
+  border-radius: 16px;
+  padding: 12px 8px;
+}
+body.client-mobile header h1 {
+  font-size: 28px;
+  letter-spacing: 0;
+  margin-bottom: 3px;
+}
+body.client-mobile header p,
+body.client-mobile header .pill {
+  display: none;
+}
+body.client-mobile #banner {
+  font-size: 12px;
+  padding: 8px;
+  margin: 6px 0;
+}
+body.client-mobile .sticky {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  background: #faf3e9;
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+}
+body.client-mobile .sticky button {
+  background: #65402b;
+  min-height: 44px;
+}
+</style>
+<script>
+(() => {
+
+const categories = [
+  ["Formules déjeuner",["Formules déjeuner"],"meal"],
+  ["Burgers",["Burgers"],"burger"],
+  ["Paninis",["Paninis"],"panini"],
+  ["Wraps",["Wrap","Wraps"],"wrap"],
+  ["Frites maison",["Frites maison"],"fries"],
+  ["Sucré",["Snacks & gourmandises","Formules goûter","Sucré"],"sweet"],
+  ["Cafés & Lattés",["Cafés","Lattes"],"coffee"],
+  ["Matcha & Ube",["Matcha & Ube"],"cold"],
+  ["Boissons chaudes",["Boissons chaudes"],"coffee"],
+  ["Boissons fraîches",["Boissons fraîches"],"cold"]
+];
+
+const icons = {
+  meal:"M3 22h26M6 19a10 10 0 0 1 20 0H6ZM16 9V5M13 5h6M4 25h24",
+  burger:"M4 13a12 9 0 0 1 24 0H4ZM4 17h24M5 21h22l-2 5H7zM11 8h1m5-2h1m4 3h1",
+  panini:"M5 15l18-7 5 10-18 7zM10 14l5 4m1-6 5 4M7 20l20-7",
+  wrap:"M6 26l6-20 15 8-15 16zM12 6c-1-4 4-5 5-1 1-4 6-2 5 2 5-2 8 2 5 7M9 19l7 4",
+  fries:"M6 14l3 15h14l3-15-10 3zM9 14 7 4l5-1 3 12M15 15V2h5v13M21 15l3-12 5 2-3 10",
+  sweet:"M7 18l3 11h12l3-11M5 18h22c2-4-2-8-5-8 1-4-4-8-6-7-1 4-6 3-6 8-4 0-7 4-5 7z",
+  coffee:"M4 13h20v6c0 7-20 7-20 0zM24 14h3c6 0 4 8-3 8M2 28h28M11 3c-4 4 4 4 0 8M18 3c-4 4 4 4 0 8",
+  cold:"M6 10h20l-3 19H9zM4 10h24M18 10l4-8h6M11 15l5-2 2 5-5 2z",
+  box:"M4 9h24l-3 19H7zM4 9l4-5h16l4 5M12 16h8"
+};
+
+function makeIcon(type) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns,"svg");
+  svg.setAttribute("viewBox","0 0 32 32");
+  svg.setAttribute("class","menu-icon");
+  svg.setAttribute("fill","none");
+  svg.setAttribute("stroke","currentColor");
+  svg.setAttribute("stroke-width","1.6");
+  svg.setAttribute("stroke-linecap","round");
+  svg.setAttribute("stroke-linejoin","round");
+  svg.setAttribute("aria-hidden","true");
+  const path = document.createElementNS(ns,"path");
+  path.setAttribute("d",icons[type] || icons.meal);
+  svg.append(path);
+  return svg;
+}
+
+const menu = $("menu");
+const catalog = menu.closest(".panel");
+catalog.id = "catalog";
+
+const title = catalog.querySelector("h2");
+const intro = catalog.querySelector("p");
+if(intro) intro.hidden = true;
+
+let page = "home";
+let currentCategory = 0;
+let currentProduct = "";
+let currentGroup = "";
+let quantity = 1;
+
+const compactDescriptions = {
+  fpan:"Panini + frites + boisson",
+  fbur:"Burger + frites + boisson",
+  fwrap:"Wrap + frites + boisson",
+  box:"Tenders + frites cheddar + soda",
+  enfant:"3 tenders + frites + boisson"
+};
+
+const productIcons = {
+  fpan:"panini",
+  fbur:"burger",
+  fwrap:"wrap",
+  box:"box",
+  enfant:"meal"
+};
+
+function navigate(next, id="", group="") {
+  page = next;
+  currentProduct = id;
+  currentGroup = group;
+  quantity = 1;
+  $("cart").hidden = true;
+  catalog.hidden = false;
+  drawMenu();
+  window.scrollTo(0,0);
+}
+
+function backButton(label, action) {
+  const b = el("button","‹ "+label,"back-button");
+  b.type = "button";
+  b.onclick = action;
+  return b;
+}
+
+function listButton(name, price, type, description, action) {
+  const b = el("button",undefined,"product-button");
+  b.type = "button";
+  const label = el("span");
+  label.append(el("strong",name));
+  if(description) label.append(el("small",description));
+  b.append(
+    makeIcon(type),
+    label,
+    el("span",price,"product-price"),
+    el("span","›")
+  );
+  b.onclick = action;
+  return b;
+}
+
+function groupFor(p) {
+  if(p.category === "Lattes") return "latte";
+  if(p.category === "Matcha & Ube"
+     && p.id !== "ma_ube"
+     && !/ube/i.test(p.name)) return "matcha";
+  return "";
+}
+
+function availableProducts() {
+  return cfg.menu.filter(p =>
+    validProduct(p) || (p.available && p.onsite)
+  );
+}
+
+function selectedCategoryProducts() {
+  return availableProducts().filter(p =>
+    categories[currentCategory][1].includes(p.category)
+  );
+}
+
+function renderProduct(p,target) {
+  const card = el("article",undefined,"item");
+  card.append(el("h3",p.name));
+  if(p.description) card.append(el("small",p.description));
+
+  const price = el("strong",euro(p.price));
+  card.append(price);
+
+  if(p.onsite) {
+    card.append(el("small","Sur place uniquement"));
+    target.append(card);
+    return;
+  }
+
+  const fields = {};
+  const controls = {};
+  let qty = 1;
+
+  function choose(key,label,options,buttons=false) {
+    const l = el("label",label);
+    const select = el("select");
+
+    select.append(new Option("Choisir…",""));
+    options.forEach(([value,name]) =>
+      select.append(new Option(name,value))
+    );
+
+    if(options.length === 1) {
+      select.value = options[0][0];
+    }
+
+    fields[key] = select;
+    l.append(select);
+    card.append(l);
+
+    if(buttons) {
+      select.hidden = true;
+      const row = el("div",undefined,"option-group");
+      controls[key] = [];
+
+      options.forEach(([value,name]) => {
+        const b = el("button",name);
+        b.type = "button";
+        b.onclick = () => {
+          select.value = value;
+          update();
+        };
+        controls[key].push([b,value]);
+        row.append(b);
+      });
+
+      l.append(row);
+    }
+  }
+
+  if(p.mains) {
+    choose(
+      "main",
+      "Choisis ton plat",
+      mainOptions(p).map(m => [m.id,m.name])
+    );
+  }
+
+  if(p.drinkGroup) {
+    choose(
+      "drink",
+      "Choisis ta boisson",
+      drinkOptions(p).map(d => [d,d])
+    );
+  }
+
+  if(p.friesChoice) {
+    const options = [["nature","Nature"]];
+
+    if(cheddarAvailable()) {
+      options.push([
+        "cheddar",
+        "Cheddar (+"+euro(cheddarPrice())+")"
+      ]);
+    }
+
+    choose("fries","Choisis tes frites",options,true);
+    fields.fries.value = "nature";
+  }
+
+  if((p.temps || []).length) {
+    choose(
+      "temp",
+      "Température",
+      p.temps.map(t => [t,t]),
+      true
+    );
+
+    fields.temp.value =
+      p.temps.includes("Chaud") ? "Chaud" : p.temps[0];
+  }
+
+  if(p.milk) {
+    choose(
+      "milk",
+      "Lait — sans supplément",
+      MILKS.map(m => [m,m === "Lait de vache" ? "Vache" : m]),
+      true
+    );
+
+    fields.milk.value = MILKS[0];
+  }
+
+  const add = el("button","Ajouter au panier","add-product");
+  add.type = "button";
+
+  function options() {
+    return Object.fromEntries(
+      ["main","drink","milk","temp","fries"].map(
+        k => [k,fields[k]?.value || ""]
+      )
+    );
+  }
+
+  function update() {
+    add.disabled = !validLine(p,options());
+    price.textContent = euro(linePrice(p,options()));
+    add.textContent = "Ajouter · "+euro(linePrice(p,options())*qty);
+
+    Object.entries(controls).forEach(([key,list]) => {
+      list.forEach(([button,value]) => {
+        const active = fields[key].value === value;
+        button.classList.toggle("active",active);
+        button.setAttribute("aria-pressed",String(active));
+      });
+    });
+  }
+
+  const row = el("div",undefined,"row");
+  const stepper = el("div",undefined,"quantity");
+
+  const minus = el("button","−");
+  const count = el("strong","1");
+  const plus = el("button","+");
+
+  minus.type = plus.type = "button";
+
+  minus.onclick = () => {
+    qty = Math.max(1,qty-1);
+    count.textContent = qty;
+    update();
+  };
+
+  plus.onclick = () => {
+    qty = Math.min(99,qty+1);
+    count.textContent = qty;
+    update();
+  };
+
+  stepper.append(minus,count,plus);
+  row.append(stepper,add);
+  card.append(row);
+
+  Object.values(fields).forEach(f => f.onchange = update);
+
+  add.onclick = () => {
+    if(!validLine(p,options())) return;
+    for(let i=0;i<qty;i++) addLine(p,options());
+    navigate("list");
+  };
+
+  update();
+  target.append(card);
+}
+
+drawMenu = function() {
+
+  menu.replaceChildren();
+  $("tabs").replaceChildren();
+  title.hidden = page !== "home";
+
+  if(page === "home") {
+    title.textContent = "Choisir une catégorie";
+    const grid = el("div",undefined,"category-grid");
+
+    categories.forEach((c,i) => {
+      const products = availableProducts().filter(
+        p => c[1].includes(p.category)
+      );
+
+      if(!products.length) return;
+
+      const b = el("button",undefined,"category-button");
+      b.type = "button";
+
+      const label = el("span",c[0]);
+      if(i === 5) label.append(el("small","Formules goûter"));
+
+      b.append(makeIcon(c[2]),label);
+
+      b.onclick = () => {
+        currentCategory = i;
+        navigate("list");
+      };
+
+      grid.append(b);
+    });
+
+    menu.append(grid);
+    return;
+  }
+
+  const category = categories[currentCategory];
+  const products = selectedCategoryProducts();
+
+  if(page === "detail") {
+
+    menu.append(backButton(category[0],() => navigate("list")));
+
+    if(currentGroup) {
+      const list = products.filter(p => groupFor(p) === currentGroup);
+
+      menu.append(el("h2",
+        currentGroup === "latte" ? "Latté gourmand" : "Matcha latte"
+      ));
+
+      const label = el("label","Choisis ton parfum");
+      const select = el("select");
+      const target = el("div");
+
+      select.append(new Option("Choisir…",""));
+
+      list.forEach(p => select.append(
+        new Option(p.name+" — "+euro(p.price),p.id)
+      ));
+
+      label.append(select);
+      menu.append(label,target);
+
+      select.onchange = () => {
+        target.replaceChildren();
+        const p = list.find(x => x.id === select.value);
+        if(p) renderProduct(p,target);
+      };
+
+    } else {
+      const p = products.find(x => x.id === currentProduct);
+      if(p) renderProduct(p,menu);
+      else menu.append(el("p","Produit indisponible."));
+    }
+
+    return;
+  }
+
+  menu.append(
+    backButton("Toutes les catégories",() => navigate("home")),
+    el("h2",category[0])
+  );
+
+  const ordered = currentCategory === 5
+    ? [...products].sort((a,b) =>
+      Number(b.category === "Formules goûter") -
+      Number(a.category === "Formules goûter"))
+    : products;
+
+  const groups = new Set();
+
+  ordered.forEach(p => {
+    const group = groupFor(p);
+
+    if(group) {
+      if(groups.has(group)) return;
+      groups.add(group);
+
+      const list = products.filter(x => groupFor(x) === group);
+
+      menu.append(listButton(
+        group === "latte" ? "Latté gourmand" : "Matcha latte",
+        "Dès "+euro(Math.min(...list.map(x => x.price))),
+        category[2],
+        "Parfum au choix",
+        () => navigate("detail","",group)
+      ));
+
+      return;
+    }
+
+    menu.append(listButton(
+      p.name,
+      euro(p.price),
+      productIcons[p.id] || category[2],
+      compactDescriptions[p.id] || (p.onsite ? "Sur place uniquement" : ""),
+      () => navigate("detail",p.id)
+    ));
+  });
+};
+
+if(!isAdmin) {
+  document.body.classList.add("client-mobile");
+
+  $("cart").hidden = true;
+
+  $("cart").prepend(
+    backButton("Revenir à la carte",() => {
+      $("cart").hidden = true;
+      catalog.hidden = false;
+      window.scrollTo(0,0);
+    })
+  );
+
+  $("tocart").onclick = () => {
+    catalog.hidden = true;
+    $("cart").hidden = false;
+    window.scrollTo(0,0);
+  };
+
+  const originalDrawCart = drawCart;
+
+  drawCart = function() {
+    const total = originalDrawCart();
+    const count = Object.values(cart).reduce(
+      (sum,line) => sum+line.qty,0
+    );
+
+    $("tocart").textContent =
+      "Mon panier · "+count+" article(s) · "+euro(total);
+
+    return total;
+  };
+
+  if(menu.children.length) drawMenu();
+
+} else {
+
+  const form = $("menuf");
+  const tempButton = el(
+    "button",
+    "Activer chaud / glacé pour les cafés, matchas et Ube",
+    "secondary"
+  );
+
+  tempButton.type = "button";
+  tempButton.style.marginTop = "15px";
+
+  const status = el("p");
+  form.after(tempButton,status);
+
+  tempButton.onclick = async () => {
+    tempButton.disabled = true;
+
+    try {
+      let next;
+
+      if(demo) {
+        next = structuredClone(cfg);
+      } else {
+        const rows = await api(
+          "/rest/v1/coffee643_config?id=eq.1&select=data",
+          {},
+          true
+        );
+
+        if(!rows.length) throw Error("Accès refusé");
+        next = rows[0].data;
+      }
+
+      next.menu.forEach(p => {
+        if(p.milk && ["Cafés","Lattes","Matcha & Ube"].includes(p.category)) {
+          p.temps = ["Chaud","Glacé"];
+        }
+      });
+
+      await saveConfig(next);
+      drawEditor();
+
+      status.textContent =
+        "Chaud et glacé activés. Tarifs et horaires conservés.";
+
+    } catch(e) {
+      status.textContent = e.message;
+    } finally {
+      tempButton.disabled = false;
+    }
+  };
+}
+
+})();
+</script>
+</body>
+</html>
+
