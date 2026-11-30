@@ -1481,9 +1481,571 @@ if(isAdmin){
 }
 
 // ===== Fin du planning hebdomadaire =====
+
+// ===== Paiement SumUp 643 Coffee =====
+
+const paymentMode = () =>
+  cfg.settings.paymentOnlineReady === true
+    ? cfg.settings.paymentMode || 'onsite'
+    : 'onsite';
+
+if(isAdmin){
+
+  const paymentPanel = el('section',undefined,'panel');
+
+  paymentPanel.append(
+    el('h2','Modes de paiement')
+  );
+
+  const paymentSelect = el('select');
+
+  paymentSelect.append(
+    new Option('Paiement sur place uniquement','onsite'),
+    new Option('Paiement en ligne uniquement','online'),
+    new Option('Les deux, au choix du client','both')
+  );
+
+  const paymentInfo = el('p',undefined,'muted');
+
+  const paymentSave = el(
+    'button',
+    'Enregistrer le mode de paiement'
+  );
+
+  paymentSave.type = 'button';
+
+  paymentPanel.append(
+    paymentSelect,
+    paymentInfo,
+    paymentSave
+  );
+
+  $('coffee643Planning')
+    .closest('.panel')
+    .after(paymentPanel);
+
+  function refreshPaymentAdmin(){
+
+    paymentSelect.value =
+      cfg.settings.paymentMode || 'onsite';
+
+    paymentInfo.textContent =
+      cfg.settings.paymentOnlineReady === true
+      ? 'Paiement SumUp disponible.'
+      : 'SumUp configuré. Paiement en ligne en attente de validation.';
+
+  }
+
+  paymentSave.onclick = async () => {
+
+    paymentSave.disabled = true;
+
+    try{
+
+      const rows = demo ? null : await api(
+        '/rest/v1/coffee643_config?id=eq.1&select=data',
+        {},
+        true
+      );
+
+      const next = structuredClone(
+        demo ? cfg : rows[0].data
+      );
+
+      next.settings.paymentMode = paymentSelect.value;
+
+      await saveConfig(next);
+
+      refreshPaymentAdmin();
+
+      msg('adminmsg','Mode de paiement enregistré.');
+
+    }catch(e){
+
+      msg('adminmsg',e.message,true);
+
+    }finally{
+
+      paymentSave.disabled = false;
+
+    }
+  };
+
+  const originalPaymentAdmin = showAdmin;
+
+  showAdmin = function(){
+
+    originalPaymentAdmin();
+
+    refreshPaymentAdmin();
+
+  };
+
+  const originalPaymentOrders = drawOrders;
+
+  drawOrders = function(){
+
+    originalPaymentOrders();
+
+    const cards = $('orders').children;
+
+    orderList.forEach((o,i)=>{
+
+      const card = cards[i];
+
+      if(!card)return;
+
+      const paid = o.payment_status === 'paid';
+
+      const status = el(
+        'p',
+        paid
+          ? 'Payée en ligne — SumUp'
+          : o.payment_status === 'refunded'
+          ? 'Remboursée'
+          : 'Paiement au retrait'
+      );
+
+      status.style.fontWeight = 'bold';
+
+      status.style.color =
+        paid ? '#187344' : '#79542e';
+
+      card.prepend(status);
+
+      if(paid){
+
+        const select = card.querySelector('select');
+
+        if(select){
+
+          const originalChange = select.onchange;
+
+          select.onchange = function(){
+
+            if(['rejected','cancelled'].includes(select.value)){
+
+              select.value = o.status;
+
+              msg(
+                'adminmsg',
+                'Commande déjà payée : remboursement à traiter avant annulation.',
+                true
+              );
+
+              return;
+            }
+
+            return originalChange.call(this);
+          };
+        }
+      }
+    });
+  };
+
+}else{
+
+  const paymentSection = el('section',undefined,'panel');
+
+  paymentSection.append(
+    el('h3','Mode de paiement')
+  );
+
+  const paymentChoice = el('select');
+
+  paymentChoice.id = 'coffee643PaymentChoice';
+
+  const paymentLabel = el('label','Choisir le règlement');
+
+  paymentLabel.append(paymentChoice);
+
+  paymentSection.append(paymentLabel);
+
+  const paymentHint = el('p',undefined,'muted');
+
+  paymentSection.append(paymentHint);
+
+  $('send').before(paymentSection);
+
+  function refreshPaymentClient(){
+
+    const mode = paymentMode();
+
+    const old = paymentChoice.value;
+
+    paymentChoice.replaceChildren();
+
+    if(mode !== 'online'){
+
+      paymentChoice.append(
+        new Option('Payer au food truck','onsite')
+      );
+
+    }
+
+    if(mode !== 'onsite'){
+
+      paymentChoice.append(
+        new Option('Payer en ligne avec SumUp','online')
+      );
+
+    }
+
+    if([...paymentChoice.options].some(o=>o.value===old)){
+
+      paymentChoice.value=old;
+
+    }
+
+    paymentSection.hidden = mode === 'onsite';
+
+    const online = paymentChoice.value === 'online';
+
+    paymentHint.textContent = online
+      ? 'Tu seras redirigé vers la page sécurisée SumUp.'
+      : 'Règlement au moment du retrait.';
+
+    const consentLabel = $('consent').closest('label');
+
+    consentLabel.replaceChildren(
+      $('consent'),
+      document.createTextNode(
+        online
+          ? ' J’ai compris que ma commande doit être confirmée après paiement.'
+          : ' J’ai compris que ma commande doit être confirmée et sera payée au retrait.'
+      )
+    );
+
+    $('send').textContent = online
+      ? 'Payer ma commande'
+      : 'Envoyer ma commande';
+
+    const oldNote = $('order').querySelector('p.muted');
+
+    if(oldNote && oldNote !== paymentHint){
+
+      oldNote.textContent =
+        'En cas d’allergie, demande les informations sur les allergènes avant de commander.';
+
+    }
+
+  }
+
+  paymentChoice.onchange = refreshPaymentClient;
+
+  const previousPaymentLoad = loadPublic;
+
+  loadPublic = async function(){
+
+    await previousPaymentLoad();
+
+    refreshPaymentClient();
+
+  };
+
+  const paymentEndpoint =
+    '/functions/v1/coffee643-sumup-checkout';
+
+  const paymentStorage = 'coffee643_pending_payment';
+
+  const validPaymentToken = t =>
+    typeof t === 'string' &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(t);
+
+  let pendingPayment = null;
+
+  try{
+
+    pendingPayment =
+      new URLSearchParams(location.search).get('payment')
+      || localStorage.getItem(paymentStorage);
+
+  }catch{}
+
+  if(!validPaymentToken(pendingPayment)){
+
+    pendingPayment = null;
+
+  }
+
+  function rememberPayment(token){
+
+    pendingPayment = token;
+
+    try{
+
+      if(token){
+
+        localStorage.setItem(paymentStorage,token);
+
+      }else{
+
+        localStorage.removeItem(paymentStorage);
+
+        const u = new URL(location.href);
+
+        u.searchParams.delete('payment');
+
+        history.replaceState(null,'',u);
+
+      }
+
+    }catch{}
+
+  }
+
+  const pendingPanel = el('section',undefined,'panel');
+
+  pendingPanel.hidden = true;
+
+  pendingPanel.append(el('h3','Suivi du paiement'));
+
+  const pendingMessage = el('p');
+
+  pendingPanel.append(pendingMessage);
+
+  const checkButton = el(
+    'button',
+    'Vérifier mon paiement',
+    'secondary'
+  );
+
+  checkButton.type = 'button';
+
+  pendingPanel.append(checkButton);
+
+  const resumeButton = el(
+    'button',
+    'Reprendre mon paiement'
+  );
+
+  resumeButton.type = 'button';
+
+  resumeButton.hidden = true;
+
+  pendingPanel.append(resumeButton);
+
+  $('client').prepend(pendingPanel);
+
+  function redirectSumUp(value){
+
+    const u = new URL(value);
+
+    if(
+      u.protocol !== 'https:' ||
+      u.hostname !== 'checkout.sumup.com' ||
+      u.username || u.password
+    ){
+
+      throw Error('Adresse de paiement invalide.');
+
+    }
+
+    location.assign(u.href);
+
+  }
+
+  let checkingPayment = false;
+
+  async function checkPayment(){
+
+    if(!pendingPayment || checkingPayment)return;
+
+    checkingPayment = true;
+
+    pendingPanel.hidden = false;
+
+    resumeButton.hidden = true;
+
+    try{
+
+      const result = await api(paymentEndpoint,{
+        method:'POST',
+        body:JSON.stringify({
+          action:'status',
+          token:pendingPayment
+        })
+      });
+
+      if(result.status === 'paid'){
+
+        tracking = pendingPayment;
+
+        try{
+
+          localStorage.setItem(
+            'coffee643_tracking',
+            tracking
+          );
+
+        }catch{}
+
+        rememberPayment(null);
+
+        cart = {};
+
+        pendingMessage.textContent =
+          'Paiement confirmé. Ta commande a été transmise.';
+
+        await track();
+
+        await loadPublic();
+
+        drawCart();
+
+      }else if(result.status === 'released'){
+
+        rememberPayment(null);
+
+        pendingMessage.textContent =
+          'Session de paiement terminée. Tu peux passer une nouvelle commande.';
+
+      }else{
+
+        pendingMessage.textContent =
+          'Paiement en attente de confirmation. Ne passe pas une deuxième commande.';
+
+        if(result.hosted_url){
+
+          resumeButton.hidden = false;
+
+          resumeButton.onclick = () =>
+            redirectSumUp(result.hosted_url);
+
+        }
+
+      }
+
+    }catch{
+
+      pendingMessage.textContent =
+        'Paiement en cours de vérification. Ne renouvelle pas le paiement avant confirmation.';
+
+    }finally{
+
+      checkingPayment = false;
+
+    }
+
+  }
+
+  checkButton.onclick = checkPayment;
+
+  const previousPaymentSubmit = $('order').onsubmit;
+
+  $('order').onsubmit = async function(e){
+
+    if(pendingPayment){
+
+      e.preventDefault();
+
+      await checkPayment();
+
+      return;
+
+    }
+
+    if(paymentChoice.value !== 'online'){
+
+      return previousPaymentSubmit(e);
+
+    }
+
+    e.preventDefault();
+
+    if(
+      demo || busy ||
+      paymentMode() === 'onsite' ||
+      !cfg.settings.open
+    )return;
+
+    if(!compatibleSlots().some(s=>s.slot===$('slot').value)){
+
+      msg('result','Choisis un créneau compatible.',true);
+
+      return;
+
+    }
+
+    const total = drawCart();
+
+    if(!total)return;
+
+    busy = true;
+
+    drawCart();
+
+    const token = crypto.randomUUID();
+
+    rememberPayment(token);
+
+    try{
+
+      const items = Object.values(cart).map(
+        ({id,qty,main,drink,milk,temp,fries}) =>
+        ({id,qty,main,drink,milk,temp,fries})
+      );
+
+      const result = await api(paymentEndpoint,{
+        method:'POST',
+        body:JSON.stringify({
+          action:'create',
+          token,
+          items,
+          slot:$('slot').value,
+          name:$('name').value,
+          phone:$('phone').value,
+          notes:$('notes').value,
+          expected:total
+        })
+      });
+
+      if(result.hosted_url){
+
+        redirectSumUp(result.hosted_url);
+
+      }else{
+
+        await checkPayment();
+
+      }
+
+    }catch(e){
+
+      msg('result',e.message,true);
+
+      await checkPayment();
+
+    }finally{
+
+      busy = false;
+
+      drawCart();
+
+    }
+  };
+
+  refreshPaymentClient();
+
+  if(pendingPayment){
+
+    checkPayment();
+
+  }
+
+  setInterval(()=>{
+
+    if(pendingPayment)checkPayment();
+
+  },10000);
+
+}
+
+// ===== Fin du paiement SumUp =====
 })();
 </script>
 </body>
 </html>
+
 
 
