@@ -852,10 +852,8 @@ const cartGroups = () => [...new Set(
     .map(groupOf)
 )];
 
-const compatibleSlots = () => planningActive()
-  ? slots.filter(s => cartGroups().every(g=>s.groups?.includes(g)) &&
-      (!cartGroups().includes('salty') || Number(s.slot.slice(3,5))%15===0))
-  : slots;
+const saltyUnits = () => Object.values(cart).reduce((n,l)=>{const p=cfg.menu.find(x=>x.id===l.id);return n+l.qty*(groupOf(p)==='salty'?(['Formules déjeuner','Formule déjeuner'].includes(p.category)?2:1):0)},0);
+const compatibleSlots = () => slots.filter(s=>cartGroups().every(g=>s.groups?.includes(g)) && (!saltyUnits() || (s.groups?.includes('salty') && Number(s.remaining)>=saltyUnits())));
 
 const todayParis = () => {
   const parts=Object.fromEntries(
@@ -996,8 +994,9 @@ if(isAdmin){
 
     draft={
       open:!!s.open,
-      capacity:s.capacity??4,
-      lead:s.lead??15,
+      capacity:s.capacity??6,
+      slotMinutes:s.slotMinutes??20,
+      lead:s.lead??20,
       weeklySchedule:structuredClone(s.weeklySchedule||defaultWeek()),
       closedDates:[...(s.closedDates||[])]
     };
@@ -1072,13 +1071,13 @@ if(isAdmin){
           field(
             row,'Début','time',d.salty[a],
             v=>d.salty[a]=v,
-            {required:'',step:a==='pickupStart'?'900':'60'}
+            {required:'',step:'60'}
           );
 
           field(
             row,'Fin','time',d.salty[b],
             v=>d.salty[b]=v,
-            {required:'',step:b==='pickupEnd'?'900':'60'}
+            {required:'',step:'60'}
           );
 
           salty.append(row);
@@ -1209,18 +1208,19 @@ if(isAdmin){
     const row=el('div',undefined,'week-fields');
 
     field(
-      row,'Commandes / 15 min','number',draft.capacity,
+      row,'Unités salées maximum par créneau','number',draft.capacity,
       v=>draft.capacity=Number(v),
       {required:'',min:'1',max:'20'}
     );
 
     field(
-      row,'Délai minimum (min)','number',draft.lead,
+      row,'Délai minimum du salé (min)','number',draft.lead,
       v=>draft.lead=Number(v),
       {required:'',min:'0',max:'120'}
     );
 
-    capacity.append(row);
+    field(row,'Durée du créneau (min)','number',draft.slotMinutes,v=>draft.slotMinutes=Number(v),{required:'',min:'5',max:'60'});
+    capacity.append(row,el('small','Une formule avec frites = 2 unités. Boissons et sucrés : 0 unité, sans délai de préparation.'));
     form.append(capacity);
 
     const save=el(
@@ -1240,12 +1240,13 @@ if(isAdmin){
     const time=v=>typeof v==='string'
       &&/^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 
-    const quarter=v=>time(v)&&Number(v.slice(3))%15===0;
+    const quarter=time;
 
     if(
       !Number.isInteger(draft.capacity)
       ||draft.capacity<1
       ||draft.capacity>20
+      ||!Number.isInteger(draft.slotMinutes)||draft.slotMinutes<5||draft.slotMinutes>60
       ||!Number.isInteger(draft.lead)
       ||draft.lead<0
       ||draft.lead>120
@@ -1267,7 +1268,7 @@ if(isAdmin){
         ||s.pickupStart>s.pickupEnd
         ||s.orderStart>=s.pickupEnd
       ))throw Error(
-        name+' : vérifie les horaires du salé. Les retraits doivent être par quarts d’heure.'
+        name+' : vérifie les horaires du salé.'
       );
 
       if(
@@ -1383,9 +1384,9 @@ if(isAdmin){
     freeHint.hidden=!free;
     if(!free)freeTime.setCustomValidity('');
     if(!planningActive()) {wasFree=false;return oldDrawSlots();}
-    const valid=compatibleSlots().filter(x=>free||Number(x.slot.slice(3,5))%15===0);
+    const valid=compatibleSlots();
     slotSelect.replaceChildren(new Option(valid.length?(free?'Saisir une heure':'Choisir un créneau'):(free?'Aucune heure disponible':'Aucun créneau compatible'),''));
-    valid.forEach(x=>slotSelect.append(new Option(x.slot.slice(0,5)+(free?'':' · '+x.remaining+' place(s)'),x.slot)));
+    valid.forEach(x=>slotSelect.append(new Option(x.slot.slice(0,5)+(free?'':' · '+x.remaining+' unité(s) salée(s) libre(s)'),x.slot)));
     if(free){
       if(!wasFree)freeTime.value='';
       wasFree=true;
@@ -2860,7 +2861,7 @@ if(isAdmin){
       const loc=calField(fields,'Commune / lieu','text',x?.location||'Montauroux'),addr=calField(fields,'Adresse précise','text',x?.address||(kind.value==='special'?normalLocation:''));loc.maxLength=100;addr.maxLength=180;
       const times=el('div',undefined,'calpair');fields.append(times);const start=calField(times,'Début','time',x?.start),end=calField(times,'Fin','time',x?.end);
       const desc=calField(fields,'Informations complémentaires','text',x?.description);desc.maxLength=250;
-      const online=calField(fields,' Autoriser le Click & Collect','checkbox',x?.online),salty=calField(fields,' Proposer aussi le salé en ligne','checkbox',x?.salty);fields.append(el('small','Pour les événements, les commandes sont désactivées par défaut. Les heures de retrait libres et les quarts d’heure salés restent en vigueur.'));
+      const online=calField(fields,' Autoriser le Click & Collect','checkbox',x?.online),salty=calField(fields,' Proposer aussi le salé en ligne','checkbox',x?.salty);fields.append(el('small','Pour les événements, les commandes sont désactivées par défaut. Les heures de retrait libres et les créneaux salés personnalisés restent en vigueur.'));
       fields.append(homeButton('Enregistrer cette journée',()=>{
         if(!loc.value.trim()||!title.value.trim()){status.textContent='Indique le nom et le lieu.';status.className='error';return;}
         if((start.value||end.value)&&(!start.value||!end.value||start.value>=end.value)||online.checked&&(!start.value||!end.value||!addr.value.trim())){status.textContent='Indique deux horaires valides et une adresse pour les commandes en ligne.';status.className='error';return;}
