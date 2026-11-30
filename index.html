@@ -61,7 +61,7 @@ $('enablepush').onclick=async()=>{try{if(!session||demo||!VAPID_PUBLIC_KEY)throw
 $('disablepush').onclick=async()=>{try{const reg=await pushReg(),sub=await reg.pushManager.getSubscription();if(sub){await api('/rest/v1/coffee643_push_devices?endpoint=eq.'+encodeURIComponent(sub.endpoint),{method:'DELETE'},true);await sub.unsubscribe();}msg('pushstatus','Notifications désactivées sur cet appareil.')}catch(e){msg('pushstatus',e.message,true)}};
 $('testpush').onclick=async()=>{try{if(!session||demo)throw Error('Connecte-toi au projet configuré.');await api('/rest/v1/rpc/coffee643_test_push',{method:'POST',body:'{}'},true);msg('pushstatus','Test mis en file d’attente. Vérifie la réception lorsque ton téléphone est verrouillé.')}catch(e){msg('pushstatus',e.message,true)}};
 
-if(isAdmin){$('client').hidden=true;$('sticky').hidden=true;$('admin').hidden=false;$('banner').textContent=demo?'APERÇU ADMIN — identifiants fictifs uniquement.':'Espace réservé à la gestion du food truck.';setInterval(refreshOrders,15000)}else{loadPublic();try{tracking=localStorage.getItem('coffee643_tracking')}catch{}track();setInterval(()=>{if(!busy){loadPublic();track()}},30000)}
+if(isAdmin){$('client').hidden=true;$('sticky').hidden=true;$('admin').hidden=false;$('banner').textContent=demo?'APERÇU ADMIN — identifiants fictifs uniquement.':'Espace réservé à la gestion du food truck.';setInterval(refreshOrders,15000)}else{queueMicrotask(()=>loadPublic());try{tracking=localStorage.getItem('coffee643_tracking')}catch{}track();setInterval(()=>{if(!busy){loadPublic();track()}},30000)}
 
 </script>
 <style>
