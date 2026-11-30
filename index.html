@@ -738,8 +738,752 @@ if(!isAdmin) {
   };
 }
 
+
+// ===== Planning hebdomadaire 643 Coffee & Co =====
+const dayNames = ['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
+
+const saltyCategories = new Set([
+  'Formules déjeuner','Formule déjeuner',
+  'Burgers','Paninis','Wrap','Wraps',
+  'Frites maison','Frites maisons'
+]);
+
+const groupOf = p => saltyCategories.has(p?.category) ? 'salty' : 'general';
+const planningActive = () => !!cfg.settings.weeklySchedule;
+
+const defaultWeek = () => Object.fromEntries(dayNames.map((_,i) => [String(i+1), {
+  open:i<5,
+  salty:{
+    enabled:[1,2,4].includes(i),
+    orderStart:'08:00',
+    orderEnd:'13:15',
+    pickupStart:'11:30',
+    pickupEnd:'13:30'
+  },
+  general:i===0||i===3
+    ? [{start:'08:00',end:'10:00'},{start:'15:30',end:'17:00'}]
+    : i===2
+    ? [{start:'08:00',end:'13:30'}]
+    : i<5
+    ? [{start:'08:00',end:'17:00'}]
+    : []
+}]));
+
+const activeGroup = g => !planningActive() || slots.some(s => s.groups?.includes(g));
+
+const cartGroups = () => [...new Set(
+  Object.values(cart)
+    .map(l => cfg.menu.find(p => p.id===l.id))
+    .filter(Boolean)
+    .map(groupOf)
+)];
+
+const compatibleSlots = () => planningActive()
+  ? slots.filter(s => cartGroups().every(g=>s.groups?.includes(g)))
+  : slots;
+
+const todayParis = () => {
+  const parts=Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB',{
+      timeZone:'Europe/Paris',
+      year:'numeric',
+      month:'2-digit',
+      day:'2-digit'
+    }).formatToParts(new Date()).map(p=>[p.type,p.value])
+  );
+  return parts.year+'-'+parts.month+'-'+parts.day;
+};
+
+const dayParis = () => String(
+  ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday']
+  .indexOf(new Intl.DateTimeFormat('en-GB',{
+    weekday:'long',
+    timeZone:'Europe/Paris'
+  }).format(new Date()))+1
+);
+
+const fmtTime = v => String(v||'').slice(0,5).replace(':','h');
+const todayPlan = () => cfg.settings.weeklySchedule?.[dayParis()];
+
+function availabilityText(g){
+  if(!cfg.settings.open) return 'Commandes temporairement fermées.';
+  if(!planningActive()) return '';
+
+  const d=todayPlan();
+
+  if(!d?.open || (cfg.settings.closedDates||[]).includes(todayParis()))
+    return 'Fermé aujourd’hui.';
+
+  if(g==='salty'){
+    const r=d.salty;
+    if(!r?.enabled) return 'Pas de service salé aujourd’hui.';
+
+    return (activeGroup(g)?'':'Aucun créneau salé disponible actuellement. ')
+      +'Commandes : '+fmtTime(r.orderStart)+'–'+fmtTime(r.orderEnd)
+      +' · Retrait : '+fmtTime(r.pickupStart)+'–'+fmtTime(r.pickupEnd)+'.';
+  }
+
+  const periods=d.general||[];
+
+  if(!periods.length) return 'Sucré et boissons indisponibles aujourd’hui.';
+
+  return (activeGroup(g)?'':'Aucun créneau disponible actuellement. ')
+    +'Sucré et boissons : '
+    +periods.map(r=>fmtTime(r.start)+'–'+fmtTime(r.end)).join(' / ')+'.';
+}
+
+const scheduleStyle=el('style');
+
+scheduleStyle.textContent=`
+#coffee643Planning .week-fields{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px
+}
+#coffee643Planning .week-fields label{margin:0}
+#coffee643Planning .week-part{
+  background:#faf3e9;
+  border:1px solid #e1d5c6;
+  border-radius:12px;
+  padding:12px;
+  margin:10px 0
+}
+#coffee643Planning input[type=time]{min-width:0}
+#coffee643Planning input[type=checkbox]{width:auto;margin-right:6px}
+#coffee643Planning .week-save{width:100%;margin-top:10px}
+#coffee643Planning .week-part h3{
+  font:700 18px Georgia,serif;
+  margin:0 0 8px
+}
+#coffee643Planning .week-status{white-space:pre-line}
+#client .schedule-note{
+  font-size:12px;
+  line-height:1.4;
+  background:#eee1d1;
+  border-radius:10px;
+  padding:8px;
+  margin:6px 0 9px
+}
+#client .category-button.schedule-closed{opacity:.72}
+#client .category-button .schedule-label{
+  font:11px Arial,sans-serif;
+  display:block;
+  margin-top:4px
+}
+`;
+
+document.head.append(scheduleStyle);
+
+if(isAdmin){
+
+  const oldForm=$('settings');
+  const host=oldForm.closest('.panel');
+  const oldHeading=host.querySelector('h2');
+
+  oldHeading.textContent='Gestion des horaires';
+  oldForm.hidden=true;
+
+  const form=el('form');
+  form.id='coffee643Planning';
+  host.append(form);
+
+  let draft=null,selectedDay='2',saving=false;
+
+  const status=el('p',undefined,'week-status');
+  status.setAttribute('role','status');
+
+  function field(parent,label,type,value,onchange,attrs={}){
+    const l=el('label',label);
+    const input=el('input');
+
+    input.type=type;
+
+    Object.entries(attrs).forEach(([k,v])=>input.setAttribute(k,v));
+
+    if(type==='checkbox'){
+      input.checked=!!value;
+      l.prepend(input);
+    }else{
+      input.value=value??'';
+      l.append(input);
+    }
+
+    input.oninput=()=>onchange(
+      type==='checkbox'?input.checked:input.value
+    );
+
+    parent.append(l);
+    return input;
+  }
+
+  function refreshDraft(){
+    const s=cfg.settings;
+
+    draft={
+      open:!!s.open,
+      capacity:s.capacity??4,
+      lead:s.lead??15,
+      weeklySchedule:structuredClone(s.weeklySchedule||defaultWeek()),
+      closedDates:[...(s.closedDates||[])]
+    };
+
+    renderPlanning();
+  }
+
+  function renderPlanning(){
+
+    form.replaceChildren();
+    if(!draft)return;
+
+    field(
+      form,
+      ' Accepter les commandes (interrupteur général)',
+      'checkbox',
+      draft.open,
+      v=>{draft.open=v}
+    );
+
+    const l=el('label','Jour à modifier');
+    const select=el('select');
+
+    dayNames.forEach((name,i)=>
+      select.append(new Option(name,String(i+1)))
+    );
+
+    select.value=selectedDay;
+
+    select.onchange=()=>{
+      selectedDay=select.value;
+      renderPlanning();
+    };
+
+    l.append(select);
+    form.append(l);
+
+    const d=draft.weeklySchedule[selectedDay];
+
+    field(
+      form,
+      ' Établissement ouvert ce jour',
+      'checkbox',
+      d.open,
+      v=>{d.open=v;renderPlanning()}
+    );
+
+    if(d.open){
+
+      const salty=el('section',undefined,'week-part');
+      salty.append(el('h3','Restauration salée'));
+
+      field(
+        salty,
+        ' Autoriser les commandes du salé',
+        'checkbox',
+        d.salty.enabled,
+        v=>{d.salty.enabled=v;renderPlanning()}
+      );
+
+      if(d.salty.enabled){
+
+        for(const [label,a,b] of [
+          ['Prise de commande','orderStart','orderEnd'],
+          ['Retrait des commandes','pickupStart','pickupEnd']
+        ]){
+
+          salty.append(el('strong',label));
+
+          const row=el('div',undefined,'week-fields');
+
+          field(
+            row,'Début','time',d.salty[a],
+            v=>d.salty[a]=v,
+            {required:'',step:a==='pickupStart'?'900':'60'}
+          );
+
+          field(
+            row,'Fin','time',d.salty[b],
+            v=>d.salty[b]=v,
+            {required:'',step:b==='pickupEnd'?'900':'60'}
+          );
+
+          salty.append(row);
+        }
+
+      }else{
+        salty.append(el('small',
+          'Formules déjeuner, burgers, paninis, wraps et frites non commandables ce jour.'
+        ));
+      }
+
+      form.append(salty);
+
+      const general=el('section',undefined,'week-part');
+      general.append(el('h3','Sucré et boissons'));
+
+      field(
+        general,
+        ' Autoriser les commandes',
+        'checkbox',
+        d.general.length>0,
+        v=>{
+          d.general=v?[{start:'08:00',end:'17:00'}]:[];
+          renderPlanning();
+        }
+      );
+
+      if(d.general.length){
+
+        d.general.forEach((r,i)=>{
+
+          general.append(el('strong',
+            i===0?'Première plage horaire':'Deuxième plage horaire'
+          ));
+
+          const row=el('div',undefined,'week-fields');
+
+          field(
+            row,'Début','time',r.start,
+            v=>r.start=v,
+            {required:'',step:'60'}
+          );
+
+          field(
+            row,'Fin','time',r.end,
+            v=>r.end=v,
+            {required:'',step:'60'}
+          );
+
+          general.append(row);
+        });
+
+        field(
+          general,
+          ' Ajouter une deuxième plage horaire',
+          'checkbox',
+          d.general.length>1,
+          v=>{
+            if(v&&d.general.length===1)
+              d.general.push({start:'15:30',end:'17:00'});
+
+            if(!v)d.general=d.general.slice(0,1);
+
+            renderPlanning();
+          }
+        );
+
+        general.append(el('small',
+          'Prise de commande et retrait pendant la même plage.'
+        ));
+      }
+
+      form.append(general);
+    }
+
+    const extra=el('section',undefined,'week-part');
+
+    extra.append(el('h3','Fermetures exceptionnelles'));
+
+    extra.append(el('small',
+      'Fermer une date (pluie, marché, congé…) sans changer le planning habituel.'
+    ));
+
+    const date=field(
+      extra,'Date à fermer','date',todayParis(),()=>{}
+    );
+
+    const close=el('button','Ajouter cette fermeture','secondary');
+
+    close.type='button';
+
+    close.onclick=()=>{
+      if(date.value&&!draft.closedDates.includes(date.value)){
+        draft.closedDates.push(date.value);
+        draft.closedDates.sort();
+        renderPlanning();
+      }
+    };
+
+    extra.append(close);
+
+    draft.closedDates.forEach(v=>{
+
+      const row=el('div',undefined,'row between');
+      const remove=el('button','Rouvrir','secondary small');
+
+      remove.type='button';
+
+      remove.onclick=()=>{
+        draft.closedDates=draft.closedDates.filter(x=>x!==v);
+        renderPlanning();
+      };
+
+      row.append(
+        el('span',v.split('-').reverse().join('/')),
+        remove
+      );
+
+      extra.append(row);
+    });
+
+    form.append(extra);
+
+    const capacity=el('section',undefined,'week-part');
+
+    capacity.append(el('h3','Organisation des retraits'));
+
+    const row=el('div',undefined,'week-fields');
+
+    field(
+      row,'Commandes / 15 min','number',draft.capacity,
+      v=>draft.capacity=Number(v),
+      {required:'',min:'1',max:'20'}
+    );
+
+    field(
+      row,'Délai minimum (min)','number',draft.lead,
+      v=>draft.lead=Number(v),
+      {required:'',min:'0',max:'120'}
+    );
+
+    capacity.append(row);
+    form.append(capacity);
+
+    const save=el(
+      'button',
+      saving?'Enregistrement…':'Enregistrer le planning de la semaine',
+      'week-save'
+    );
+
+    save.type='submit';
+    save.disabled=saving;
+
+    form.append(save,status);
+  }
+
+  function validatePlanning(){
+
+    const time=v=>typeof v==='string'
+      &&/^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+
+    const quarter=v=>time(v)&&Number(v.slice(3))%15===0;
+
+    if(
+      !Number.isInteger(draft.capacity)
+      ||draft.capacity<1
+      ||draft.capacity>20
+      ||!Number.isInteger(draft.lead)
+      ||draft.lead<0
+      ||draft.lead>120
+    )throw Error('Vérifie la capacité et le délai minimum.');
+
+    for(const [k,d] of Object.entries(draft.weeklySchedule)){
+
+      if(!d.open)continue;
+
+      const name=dayNames[Number(k)-1];
+      const s=d.salty;
+
+      if(s.enabled&&(
+        !time(s.orderStart)
+        ||!time(s.orderEnd)
+        ||s.orderStart>=s.orderEnd
+        ||!quarter(s.pickupStart)
+        ||!quarter(s.pickupEnd)
+        ||s.pickupStart>s.pickupEnd
+        ||s.orderStart>=s.pickupEnd
+      ))throw Error(
+        name+' : vérifie les horaires du salé. Les retraits doivent être par quarts d’heure.'
+      );
+
+      if(
+        d.general.some(r=>
+          !time(r.start)||!time(r.end)||r.start>=r.end
+        )
+        ||(d.general.length>1&&d.general[0].end>d.general[1].start)
+      )throw Error(
+        name+' : les plages sucrées doivent être dans l’ordre et ne pas se chevaucher.'
+      );
+
+      if(!s.enabled&&!d.general.length)
+        throw Error(name+' : active une catégorie ou ferme cette journée.');
+    }
+  }
+
+  form.onsubmit=async e=>{
+
+    e.preventDefault();
+
+    if(saving||!draft)return;
+
+    try{
+
+      validatePlanning();
+
+      saving=true;
+      status.textContent='';
+      renderPlanning();
+
+      const rows=demo?null:await api(
+        '/rest/v1/coffee643_config?id=eq.1&select=data',
+        {},
+        true
+      );
+
+      if(!demo&&!rows?.length)throw Error('Accès refusé.');
+
+      const next=structuredClone(demo?cfg:rows[0].data);
+
+      Object.assign(next.settings,structuredClone(draft));
+
+      await saveConfig(next);
+
+      drawEditor();
+
+      status.className='week-status ok';
+
+      status.textContent=
+        'Planning enregistré et actif. Les autres réglages sont conservés.';
+
+    }catch(e){
+
+      status.className='week-status error';
+      status.textContent=e.message;
+
+    }finally{
+
+      saving=false;
+      renderPlanning();
+    }
+  };
+
+  const previousShowAdmin=showAdmin;
+
+  showAdmin=function(){
+    previousShowAdmin();
+    status.textContent='';
+    refreshDraft();
+  };
+
+}else{
+
+  const oldDrawSlots=drawSlots;
+
+  drawSlots=function(){
+
+    if(!planningActive())return oldDrawSlots();
+
+    const valid=compatibleSlots();
+    const old=$('slot').value;
+
+    $('slot').replaceChildren(
+      new Option(
+        valid.length?'Choisir un horaire':'Aucun créneau compatible',
+        ''
+      )
+    );
+
+    valid.forEach(s=>$('slot').append(
+      new Option(
+        s.slot.slice(0,5)+' · '+s.remaining+' place(s)',
+        s.slot
+      )
+    ));
+
+    if(valid.some(s=>s.slot===old))$('slot').value=old;
+
+    $('send').disabled=
+      demo||!cfg.settings.open||busy
+      ||!valid.length||!Object.keys(cart).length;
+  };
+
+  const cartNotice=el('p',undefined,'schedule-note');
+
+  cartNotice.hidden=true;
+
+  $('items').after(cartNotice);
+
+  const previousCart=drawCart;
+
+  drawCart=function(){
+
+    const total=previousCart();
+
+    drawSlots();
+
+    cartNotice.hidden=
+      !planningActive()||!total||compatibleSlots().length>0;
+
+    if(!cartNotice.hidden)
+      cartNotice.textContent=
+        'Aucun retrait possible pour tout ce panier. Retire les articles indisponibles ou choisis une autre heure de commande.';
+
+    return total;
+  };
+
+  const previousAdd=addLine;
+
+  addLine=function(p,options){
+    if(!planningActive()||activeGroup(groupOf(p)))
+      previousAdd(p,options);
+  };
+
+  function refreshAvailability(){
+
+    if(!planningActive())return;
+
+    const note=menu.querySelector('[data-schedule-note]');
+    const g=currentCategory<5?'salty':'general';
+
+    if(note)note.textContent=availabilityText(g);
+
+    menu.querySelectorAll('[data-schedule-category]').forEach(b=>{
+
+      const group=b.dataset.scheduleCategory;
+      const available=activeGroup(group);
+
+      b.classList.toggle('schedule-closed',!available);
+
+      let s=b.querySelector('.schedule-label');
+
+      if(!s){
+        s=el('span',undefined,'schedule-label');
+        b.lastElementChild.append(s);
+      }
+
+      s.textContent=
+        available?'Disponible':'Indisponible actuellement';
+    });
+
+    menu.querySelectorAll('[data-schedule-add]').forEach(b=>{
+
+      if(!activeGroup(b.dataset.scheduleAdd)){
+
+        if(!b.dataset.scheduleBlocked)
+          b.dataset.scheduleWasDisabled=String(b.disabled);
+
+        b.dataset.scheduleBlocked='1';
+        b.disabled=true;
+
+      }else if(b.dataset.scheduleBlocked){
+
+        delete b.dataset.scheduleBlocked;
+
+        const fields=[
+          ...b.closest('.item').querySelectorAll('select')
+        ];
+
+        if(fields.length&&typeof fields[0].onchange==='function')
+          fields[0].onchange();
+
+        else
+          b.disabled=b.dataset.scheduleWasDisabled==='true';
+
+        delete b.dataset.scheduleWasDisabled;
+      }
+    });
+  }
+
+  const previousProduct=renderProduct;
+
+  renderProduct=function(p,target){
+
+    previousProduct(p,target);
+
+    const b=target.lastElementChild?.querySelector('.add-product');
+
+    if(b)b.dataset.scheduleAdd=groupOf(p);
+
+    refreshAvailability();
+  };
+
+  const previousMenu=drawMenu;
+
+  drawMenu=function(){
+
+    previousMenu();
+
+    if(page==='home'){
+
+      menu.querySelectorAll('.category-button').forEach(b=>{
+
+        const label=b.querySelector('span')?.firstChild?.textContent;
+
+        const i=categories.findIndex(c=>c[0]===label);
+
+        if(i>=0)b.dataset.scheduleCategory=i<5?'salty':'general';
+      });
+
+    }else{
+
+      const note=el('p',undefined,'schedule-note');
+
+      note.dataset.scheduleNote='1';
+      note.hidden=!planningActive();
+
+      const back=menu.querySelector('.back-button');
+
+      if(back)back.after(note);
+      else menu.prepend(note);
+    }
+
+    refreshAvailability();
+  };
+
+  menu.addEventListener('click',refreshAvailability);
+  menu.addEventListener('change',refreshAvailability);
+
+  const previousLoad=loadPublic;
+
+  loadPublic=async function(){
+
+    const before=planningActive();
+
+    await previousLoad();
+
+    if(before!==planningActive()||!menu.children.length)
+      drawMenu();
+
+    const note=menu.querySelector('[data-schedule-note]');
+
+    if(note)note.hidden=!planningActive();
+
+    refreshAvailability();
+    drawSlots();
+
+    if(planningActive()&&cfg.settings.open&&!slots.length)
+      $('banner').textContent=
+        'Aucun créneau disponible actuellement. Consulte les horaires de chaque catégorie.';
+  };
+
+  const previousSubmit=$('order').onsubmit;
+
+  $('order').onsubmit=function(e){
+
+    if(
+      planningActive()
+      &&!compatibleSlots().some(s=>s.slot===$('slot').value)
+    ){
+      e.preventDefault();
+
+      msg(
+        'result',
+        'Choisis un créneau compatible avec ton panier.',
+        true
+      );
+
+      return;
+    }
+
+    return previousSubmit(e);
+  };
+
+  if(menu.children.length)drawMenu();
+}
+
+// ===== Fin du planning hebdomadaire =====
 })();
 </script>
 </body>
 </html>
+
 
