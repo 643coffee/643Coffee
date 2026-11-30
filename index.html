@@ -9,6 +9,7 @@ const VAPID_PUBLIC_KEY="BPxwYZmfUHNc4AZDJHCKINgLmj-lHYdEW7CknGEYh6RZaJhx6IUFqOwu
 const SEED={"menu":[{"id":"fpan","category":"Formules déjeuner","name":"Formule panini","price":1260,"description":"Panini au choix + frites maison + soda ou eau","available":true,"mains":["poulcom","chevre","trois","jambon","poulrac"],"drinkGroup":"standard","friesChoice":true},{"id":"fbur","category":"Formules déjeuner","name":"Formule burger","price":1460,"description":"Burger au choix + frites maison + soda ou eau","available":true,"mains":["mont","bchevre","crunch"],"drinkGroup":"standard","friesChoice":true},{"id":"fwrap","category":"Formules déjeuner","name":"Formule wrap","price":1360,"description":"Wrap + frites maison + soda ou eau","available":true,"mains":["wrap"],"drinkGroup":"standard","friesChoice":true},{"id":"box","category":"Formules déjeuner","name":"Box poulet crunchy cheddar","price":1260,"description":"Tenders, frites maison et cheddar. Soda inclus.","available":true,"drinkGroup":"soda"},{"id":"enfant","category":"Formules déjeuner","name":"Menu enfant","price":850,"description":"3 tenders + frites maison + eau ou Capri-Sun.","available":true,"drinkGroup":"child","friesChoice":true},{"id":"mont","category":"Burgers","name":"Le Montagnard","price":980,"description":"Steak haché, raclette, bacon grillé, oignons confits, salade et sauce moutarde à l’ancienne. Mayonnaise ou ketchup sur demande.","available":true},{"id":"bchevre","category":"Burgers","name":"Le Chèvre","price":980,"description":"Steak haché, chèvre fondant, bacon grillé, salade et mayonnaise.","available":true},{"id":"crunch","category":"Burgers","name":"Poulet Crunchy","price":980,"description":"Pain burger, poulet croustillant, salade, oignons confits et cheddar.","available":true},{"id":"poulcom","category":"Paninis","name":"Poulet Comté","price":760,"description":"Poulet rôti, comté, oignons confits et sauce moutarde au miel.","available":true},{"id":"chevre","category":"Paninis","name":"Chèvre Miel","price":760,"description":"Chèvre et miel.","available":true},{"id":"trois","category":"Paninis","name":"Trois Fromages","price":760,"description":"Raclette, comté, chèvre et oignons confits.","available":true},{"id":"jambon","category":"Paninis","name":"Jambon Cheddar","price":760,"description":"Jambon et cheddar.","available":true},{"id":"poulrac","category":"Paninis","name":"Poulet Raclette","price":760,"description":"Poulet rôti, raclette et oignons confits.","available":true},{"id":"wrap","category":"Wrap","name":"Poulet d’Automne","price":860,"description":"Servi froid : poulet rôti, chèvre, miel, noix, salade et oignons rouges.","available":true},{"id":"frite","category":"Frites maison","name":"Frites maison","price":300,"description":"Nature ou avec cheddar.","available":true,"friesChoice":true},{"id":"crok","category":"Snacks & gourmandises","name":"Crok 643","price":300,"description":"","available":true},{"id":"cookie","category":"Snacks & gourmandises","name":"Cookies","price":350,"description":"","available":true},{"id":"nutpan","category":"Snacks & gourmandises","name":"Panini Nutella","price":300,"description":"","available":true},{"id":"tete","category":"Snacks & gourmandises","name":"Tête brûlée","price":30,"description":"","available":true},{"id":"sucette","category":"Snacks & gourmandises","name":"Sucette","price":50,"description":"","available":true},{"id":"gout_s","category":"Formules goûter","name":"Goûter sucré","price":500,"description":"Panini Nutella + soda, eau ou Capri-Sun","available":true,"mains":["nutpan"],"drinkGroup":"snack"},{"id":"gout_a","category":"Formules goûter","name":"Goûter salé","price":500,"description":"Crok 643 + soda, eau ou Capri-Sun","available":true,"mains":["crok"],"drinkGroup":"snack"},{"id":"espresso","category":"Cafés","name":"Expresso","price":180,"description":"","available":true,"milk":false,"temps":[]},{"id":"allonge","category":"Cafés","name":"Allongé","price":180,"description":"","available":true,"milk":false,"temps":[]},{"id":"double","category":"Cafés","name":"Double expresso","price":230,"description":"","available":true,"milk":false,"temps":[]},{"id":"americano","category":"Cafés","name":"Americano","price":280,"description":"","available":true,"milk":false,"temps":["Chaud","Glacé"]},{"id":"capp","category":"Cafés","name":"Cappuccino","price":380,"description":"","available":true,"milk":true,"temps":[]},{"id":"latte","category":"Cafés","name":"Latte classique","price":450,"description":"","available":true,"milk":true,"temps":["Chaud","Glacé"]},{"id":"moka","category":"Cafés","name":"Café moka","price":450,"description":"Un expresso, du chocolat, du lait chaud et une fine mousse de lait.","available":true,"milk":true,"temps":[]},{"id":"lat_caramel","category":"Lattes","name":"Latte Caramel","price":520,"description":"Chaud ou glacé","available":true,"milk":true,"temps":["Chaud","Glacé"]},{"id":"lat_nutella","category":"Lattes","name":"Latte Nutella","price":490,"description":"Chaud ou glacé","available":true,"milk":true,"temps":["Chaud","Glacé"]},{"id":"lat_speculoos","category":"Lattes","name":"Latte Spéculoos","price":490,"description":"Chaud ou glacé","available":true,"milk":true,"temps":["Chaud","Glacé"]},{"id":"lat_chai","category":"Lattes","name":"Latte Vanilla Chai","price":490,"description":"Chaud ou glacé","available":true,"milk":true,"temps":["Chaud","Glacé"]},{"id":"lat_pumpkin","category":"Lattes","name":"Latte Pumpkin Spice","price":550,"description":"Chaud ou glacé","available":true,"milk":true,"temps":["Chaud","Glacé"]},{"id":"lat_marsh","category":"Lattes","name":"Latte Marshmallow grillé","price":550,"description":"Chaud ou glacé","available":true,"milk":true,"temps":["Chaud","Glacé"]},{"id":"lat_pistache","category":"Lattes","name":"Latte Pistache","price":550,"description":"Chaud ou glacé","available":true,"milk":true,"temps":["Chaud","Glacé"]},{"id":"lat_tatin","category":"Lattes","name":"Latte Tarte Tatin","price":550,"description":"Chaud ou glacé","available":true,"milk":true,"temps":["Chaud","Glacé"]},{"id":"lat_pop","category":"Lattes","name":"Latte Pop-corn","price":550,"description":"Chaud ou glacé","available":true,"milk":true,"temps":["Chaud","Glacé"]},{"id":"lat_epices","category":"Lattes","name":"Latte Pain d’épices","price":550,"description":"Chaud ou glacé","available":true,"milk":true,"temps":["Chaud","Glacé"]},{"id":"choco","category":"Boissons chaudes","name":"Chocolat chaud","price":380,"description":"","available":true,"milk":true},{"id":"the","category":"Boissons chaudes","name":"Thé","price":280,"description":"","available":true},{"id":"ma_classic","category":"Matcha & Ube","name":"Matcha classique","price":520,"description":"Chaud ou glacé","available":true,"milk":true,"temps":["Chaud","Glacé"]},{"id":"ma_mangue","category":"Matcha & Ube","name":"Matcha mangue","price":550,"description":"Uniquement glacé","available":true,"milk":true,"temps":["Glacé"]},{"id":"ma_framb","category":"Matcha & Ube","name":"Matcha framboise","price":550,"description":"Uniquement glacé","available":true,"milk":true,"temps":["Glacé"]},{"id":"ma_coco","category":"Matcha & Ube","name":"Matcha coco","price":550,"description":"Chaud ou glacé","available":true,"milk":true,"temps":["Chaud","Glacé"]},{"id":"ma_ube","category":"Matcha & Ube","name":"Ube latte","price":520,"description":"Chaud ou glacé","available":true,"milk":true,"temps":["Chaud","Glacé"]},{"id":"ma_tatin","category":"Matcha & Ube","name":"Matcha Tarte Tatin","price":550,"description":"Chaud ou glacé","available":true,"milk":true,"temps":["Chaud","Glacé"]},{"id":"ma_epices","category":"Matcha & Ube","name":"Matcha Pain d’épices","price":550,"description":"Chaud ou glacé","available":true,"milk":true,"temps":["Chaud","Glacé"]},{"id":"ma_marsh","category":"Matcha & Ube","name":"Matcha Marshmallow grillé","price":550,"description":"Chaud ou glacé","available":true,"milk":true,"temps":["Chaud","Glacé"]},{"id":"soda","category":"Boissons fraîches","name":"Soda","price":220,"description":"","available":true,"drinkGroup":"soda"},{"id":"eau","category":"Boissons fraîches","name":"Bouteille d’eau plate","price":150,"description":"","available":true},{"id":"biere","category":"Boissons fraîches","name":"Bière artisanale","price":450,"description":"Vente au food truck uniquement (18 ans et plus).","available":true,"onsite":true}],"settings":{"open":false,"start":"11:30","end":"13:30","capacity":4,"lead":15,"weekdays":[1,2,3,4,5],"cheddarPrice":100,"cheddarAvailable":true},"drinks":["Coca-Cola","Coca-Cola zéro","Oasis","Ice Tea"]};
 const $=id=>document.getElementById(id), el=(tag,text,cls)=>{const a=document.createElement(tag);if(text!==undefined)a.textContent=text;if(cls)a.className=cls;return a}, euro=n=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(n/100);
 const isAdmin=new URLSearchParams(location.search).get('admin')==='1', demo=!URL_SB||!KEY_SB;
+let publicConfigLoaded=false, onPublicConfig=()=>{};
 let cfg=structuredClone(SEED),cart={},category='Formules',session=null,slots=[],orderList=[],tracking=null,busy=false;
 async function api(path,opts={},auth=false){if(demo)throw Error('Projet Supabase non raccordé');const headers={apikey:KEY_SB,'Content-Type':'application/json',...(auth?{Authorization:'Bearer '+session.access_token}:{}),...(opts.headers||{})};const r=await fetch(URL_SB+path,{...opts,headers});const body=await r.json().catch(()=>null);if(!r.ok)throw Error(body?.message||body?.msg||'Transmission impossible');return body}
 const rpc=(name,body={})=>api('/rest/v1/rpc/'+name,{method:'POST',body:JSON.stringify(body)});
@@ -37,7 +38,7 @@ function drawMenu(){
 
 function drawCart(){const target=$('items');target.replaceChildren();let total=0;for(const [key,line] of Object.entries(cart)){const {id,qty:q,main,drink,milk,temp,fries}=line;const p=cfg.menu.find(x=>x.id===id);if(!validLine(p,line)){delete cart[key];continue}const m=mainOptions(p).find(x=>x.id===main);total+=linePrice(p,line)*q;const r=el('div',undefined,'line row between');const label=el('div');label.append(el('span',`${q} × ${p.name}`));const detail=[m?.name,drink,temp,milk,fries==='cheddar'?'Frites cheddar (+'+euro(cheddarPrice())+'/portion)':fries==='nature'?'Frites nature':''].filter(Boolean).join(' · ');if(detail)label.append(el('p',detail,'muted'));r.append(label,el('strong',euro(linePrice(p,line)*q)));const minus=el('button','−','small secondary');minus.onclick=()=>{if(--line.qty===0)delete cart[key];drawCart()};const plus=el('button','+','small secondary');plus.onclick=()=>{line.qty++;drawCart()};r.append(minus,plus);target.append(r)}if(!total)target.append(el('p','Ton panier est vide.','muted'));$('total').textContent=euro(total);$('tocart').textContent='Mon panier · '+euro(total);$('send').disabled=demo||!cfg.settings.open||!slots.length||!total||busy;return total}
 function drawSlots(){const old=$('slot').value;$('slot').replaceChildren();$('slot').append(new Option(slots.length?'Choisir un horaire':'Aucun créneau disponible',''));for(const s of slots)$('slot').append(new Option(s.slot.slice(0,5)+' · '+s.remaining+' place(s)',s.slot));if(slots.some(s=>s.slot===old))$('slot').value=old}
-async function loadPublic(){if(demo){cfg.settings.open=false;$('banner').textContent='APERÇU — aucune commande réelle. Connexion à la nouvelle base à configurer.';drawMenu();drawSlots();drawCart();return}try{const r=await rpc('coffee643_public');const changed=JSON.stringify(cfg.menu)!==JSON.stringify(r.config.menu)||JSON.stringify(cfg.drinks)!==JSON.stringify(r.config.drinks)||JSON.stringify(cfg.settings.catalogLabels||{})!==JSON.stringify(r.config.settings.catalogLabels||{})||JSON.stringify(cfg.settings.customCatalogCategories||[])!==JSON.stringify(r.config.settings.customCatalogCategories||[]);cfg=r.config;slots=r.slots;$('banner').textContent=cfg.settings.open?'Commande pour aujourd’hui, sous réserve de créneaux disponibles.':'Les commandes sont actuellement fermées.';if(changed||!$('menu').children.length)drawMenu();drawSlots();drawCart()}catch(e){slots=[];cfg.settings.open=false;$('banner').textContent='Commandes momentanément indisponibles. Réessaie plus tard.';drawSlots();drawCart()}}
+async function loadPublic(){if(demo){cfg.settings.open=false;$('banner').textContent='APERÇU — aucune commande réelle. Connexion à la nouvelle base à configurer.';drawMenu();drawSlots();drawCart();return}try{const r=await rpc('coffee643_public');const changed=JSON.stringify(cfg.menu)!==JSON.stringify(r.config.menu)||JSON.stringify(cfg.drinks)!==JSON.stringify(r.config.drinks)||JSON.stringify(cfg.settings.catalogLabels||{})!==JSON.stringify(r.config.settings.catalogLabels||{})||JSON.stringify(cfg.settings.customCatalogCategories||[])!==JSON.stringify(r.config.settings.customCatalogCategories||[]);cfg=r.config;slots=r.slots;publicConfigLoaded=true;onPublicConfig();$('banner').textContent=cfg.settings.open?'Commande pour aujourd’hui, sous réserve de créneaux disponibles.':'Les commandes sont actuellement fermées.';if(changed||!$('menu').children.length)drawMenu();drawSlots();drawCart()}catch(e){slots=[];cfg.settings.open=false;$('banner').textContent='Commandes momentanément indisponibles. Réessaie plus tard.';drawSlots();drawCart()}}
 $('order').onsubmit=async e=>{e.preventDefault();if(demo||busy||!cfg.settings.open||!slots.length)return;const total=drawCart();if(!total)return;busy=true;drawCart();msg('result','Transmission…');try{const payload=Object.values(cart).map(({id,qty,main,drink,milk,temp,fries})=>({id,qty,main,drink,milk,temp,fries}));const r=await rpc('coffee643_order',{p_items:payload,p_slot:$('slot').value,p_name:$('name').value,p_phone:$('phone').value,p_notes:$('notes').value,p_expected:total});tracking=r.token;try{localStorage.setItem('coffee643_tracking',tracking)}catch{}cart={};$('order').reset();msg('result','Commande reçue. Attends sa confirmation avant de te déplacer.');await track();await loadPublic()}catch(e){msg('result',e.message,true);await loadPublic()}finally{busy=false;drawMenu();drawCart()}};
 async function track(){if(!tracking||demo)return;try{const r=await rpc('coffee643_track',{p_token:tracking});$('tracking').hidden=false;$('tracktext').textContent=({pending:'En attente de confirmation',accepted:'Commande confirmée',ready:'Commande prête',collected:'Commande récupérée',rejected:'Commande refusée',cancelled:'Commande annulée'}[r.status]||r.status)+' · '+r.slot.slice(0,5)+' · '+euro(r.total)}catch(e){$('tracking').hidden=false;$('tracktext').textContent='Statut indisponible. Réessaie plus tard.'}}
 $('refreshtrack').onclick=track;$('tocart').onclick=()=>$('cart').scrollIntoView({behavior:'smooth'});
@@ -61,7 +62,7 @@ $('enablepush').onclick=async()=>{try{if(!session||demo||!VAPID_PUBLIC_KEY)throw
 $('disablepush').onclick=async()=>{try{const reg=await pushReg(),sub=await reg.pushManager.getSubscription();if(sub){await api('/rest/v1/coffee643_push_devices?endpoint=eq.'+encodeURIComponent(sub.endpoint),{method:'DELETE'},true);await sub.unsubscribe();}msg('pushstatus','Notifications désactivées sur cet appareil.')}catch(e){msg('pushstatus',e.message,true)}};
 $('testpush').onclick=async()=>{try{if(!session||demo)throw Error('Connecte-toi au projet configuré.');await api('/rest/v1/rpc/coffee643_test_push',{method:'POST',body:'{}'},true);msg('pushstatus','Test mis en file d’attente. Vérifie la réception lorsque ton téléphone est verrouillé.')}catch(e){msg('pushstatus',e.message,true)}};
 
-if(isAdmin){$('client').hidden=true;$('sticky').hidden=true;$('admin').hidden=false;$('banner').textContent=demo?'APERÇU ADMIN — identifiants fictifs uniquement.':'Espace réservé à la gestion du food truck.';setInterval(refreshOrders,15000)}else{queueMicrotask(()=>loadPublic());try{tracking=localStorage.getItem('coffee643_tracking')}catch{}track();setInterval(()=>{if(!busy){loadPublic();track()}},30000)}
+if(isAdmin){$('client').hidden=true;$('sticky').hidden=true;$('admin').hidden=false;$('banner').textContent=demo?'APERÇU ADMIN — identifiants fictifs uniquement.':'Espace réservé à la gestion du food truck.';setInterval(refreshOrders,15000)}else{try{tracking=localStorage.getItem('coffee643_tracking')}catch{}track();setInterval(()=>{if(!busy){loadPublic();track()}},30000)}
 
 </script>
 <style>
@@ -1716,12 +1717,21 @@ if(isAdmin){
 
   paymentSection.append(paymentHint);
 
-  $('send').before(paymentSection);
+  $('order').prepend(paymentSection);
+  paymentSection.style.margin='12px 0';
 
   function refreshPaymentClient(){
 
+    paymentSection.hidden = false;
+    if(!publicConfigLoaded){
+      paymentChoice.replaceChildren(new Option('Chargement du mode de paiement…',''));
+      paymentChoice.disabled=true;
+      paymentHint.textContent='Récupération des réglages du food truck.';
+      $('send').disabled=true;
+      return;
+    }
+    paymentChoice.disabled=false;
     const mode = paymentMode();
-
     const old = paymentChoice.value;
 
     paymentChoice.replaceChildren();
@@ -1748,7 +1758,8 @@ if(isAdmin){
 
     }
 
-    paymentSection.hidden = mode === 'onsite';
+    paymentSection.hidden = false;
+    paymentLabel.hidden = false;
 
     const online = paymentChoice.value === 'online';
 
@@ -1783,6 +1794,12 @@ if(isAdmin){
   }
 
   paymentChoice.onchange = refreshPaymentClient;
+  onPublicConfig = refreshPaymentClient;
+  const openCartWithPayment = $('tocart').onclick;
+  $('tocart').onclick = function(e){
+    refreshPaymentClient();
+    return openCartWithPayment.call(this,e);
+  };
 
   const previousPaymentLoad = loadPublic;
 
@@ -1985,6 +2002,12 @@ if(isAdmin){
   const previousPaymentSubmit = $('order').onsubmit;
 
   $('order').onsubmit = async function(e){
+
+    if(!publicConfigLoaded){
+      e.preventDefault();
+      msg('result','Chargement des réglages de paiement. Réessaie dans un instant.',true);
+      return;
+    }
 
     if(pendingPayment){
 
@@ -2430,6 +2453,8 @@ if(isAdmin){
 }
 // ===== Fin de la gestion des catégories =====
 
+// Démarrage client après installation de tous les modules.
+if(!isAdmin)loadPublic();
 })();
 </script>
 </body>
