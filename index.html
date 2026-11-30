@@ -57,8 +57,26 @@ function drawEditor(){$('cheddarprice').value=(cheddarPrice()/100).toFixed(2);$(
 async function saveConfig(next){if(!demo){const r=await api('/rest/v1/coffee643_config?id=eq.1',{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({data:next})},true);if(!r.length)throw Error('Enregistrement refusé')}cfg=next;msg('adminmsg',demo?'Aperçu modifié (non enregistré en ligne).':'Modifications enregistrées.')}
 $('settings').onsubmit=async e=>{e.preventDefault();const next=structuredClone(cfg);Object.assign(next.settings,{open:$('open').checked,start:$('start').value,end:$('end').value,capacity:Number($('capacity').value),lead:Number($('lead').value)});if(next.settings.start>next.settings.end||[next.settings.start,next.settings.end].some(x=>Number(x.slice(3))%15)){msg('adminmsg','Choisis des horaires dans l’ordre, par quarts d’heure.',true);return}try{await saveConfig(next)}catch(e){msg('adminmsg',e.message,true)}};
 $('menuf').onsubmit=async e=>{e.preventDefault();const next=structuredClone(cfg);next.settings.cheddarPrice=Math.round(Number($('cheddarprice').value)*100);next.settings.cheddarAvailable=$('cheddaravailable').checked;if(!Number.isInteger(next.settings.cheddarPrice)||next.settings.cheddarPrice<0||next.settings.cheddarPrice>2000){msg('adminmsg','Supplément cheddar invalide.',true);return}next.drinks=[...new Set($('drinkchoices').value.split('\n').map(x=>x.trim()).filter(Boolean))];if(!next.drinks.length||next.drinks.length>20||next.drinks.some(x=>x.length>80)){msg('adminmsg','Renseigne entre 1 et 20 boissons de 80 caractères maximum.',true);return}for(const p of next.menu){p.name=document.querySelector(`[data-name="${p.id}"]`).value.trim();p.price=Math.round(Number(document.querySelector(`[data-price="${p.id}"]`).value)*100);p.available=document.querySelector(`[data-available="${p.id}"]`).checked;if(p.available&&p.price<=0){msg('adminmsg','Un produit disponible doit avoir un prix positif.',true);return}}try{await saveConfig(next)}catch(e){msg('adminmsg',e.message,true)}};
-async function refreshOrders(){if(!session||demo)return;refreshPushHealth();try{orderList=await api('/rest/v1/coffee643_orders?select=*&order=created_at.desc&limit=150',{},true);drawOrders()}catch(e){msg('adminmsg','Impossible de charger les commandes.',true)}}
-function drawOrders(){$('orders').replaceChildren();if(!orderList.length){$('orders').append(el('p',demo?'Aucune commande réelle dans cet aperçu.':'Aucune commande.','muted'));return}for(const o of orderList){const a=el('div',undefined,'line');a.append(el('strong',`${o.day} · ${o.slot.slice(0,5)} · ${euro(o.total)}`),el('p',o.customer+' · '+o.phone),el('p',o.items.map(x=>x.qty+' × '+x.name+([x.main_name,x.drink,x.temp,x.milk,x.fries==='cheddar'?'Frites cheddar':x.fries==='nature'?'Frites nature':''].filter(Boolean).length?' — '+[x.main_name,x.drink,x.temp,x.milk,x.fries==='cheddar'?'Frites cheddar':x.fries==='nature'?'Frites nature':''].filter(Boolean).join(' / '):'')).join(' | ')),el('p',o.notes||''));const sel=el('select');for(const [v,l] of Object.entries({pending:'En attente',accepted:'Confirmée',ready:'Prête',collected:'Récupérée',rejected:'Refusée',cancelled:'Annulée'}))sel.append(new Option(l,v));sel.value=o.status;sel.onchange=async()=>{try{await api('/rest/v1/coffee643_orders?id=eq.'+o.id,{method:'PATCH',body:JSON.stringify({status:sel.value})},true);await refreshOrders()}catch(e){msg('adminmsg',e.message,true);await refreshOrders()}};a.append(sel);$('orders').append(a)}}
+let ordersArchive=false, ordersRequest=0;
+const activeOrderStatuses=new Set(['pending','accepted','ready']);
+const archivedOrderStatuses=new Set(['collected','cancelled','rejected']);
+function ordersFilter(){return ordersArchive?'collected,cancelled,rejected':'pending,accepted,ready';}
+async function refreshOrders(){
+  if(!session||demo)return;
+  const request=++ordersRequest, owner=session, archive=ordersArchive;
+  const allowed=archive?archivedOrderStatuses:activeOrderStatuses;
+  refreshPushHealth();
+  try{
+    const rows=await api('/rest/v1/coffee643_orders?select=*&status=in.('+ordersFilter()+')&order=created_at.desc&limit=150',{},true);
+    if(request!==ordersRequest||owner!==session||archive!==ordersArchive)return;
+    orderList=rows.filter(o=>allowed.has(o.status));
+    drawOrders();
+  }catch(e){
+    if(request!==ordersRequest||owner!==session||archive!==ordersArchive)return;
+    msg('adminmsg','Impossible de charger les commandes.',true);
+  }
+}
+function drawOrders(){$('orders').replaceChildren();if(!orderList.length){$('orders').append(el('p',demo?'Aucune commande réelle dans cet aperçu.':ordersArchive?'Aucune commande dans l’historique.':'Aucune commande en cours.','muted'));return}for(const o of orderList){const a=el('div',undefined,'line');a.append(el('strong',`${o.day} · ${o.slot.slice(0,5)} · ${euro(o.total)}`),el('p',o.customer+' · '+o.phone),el('p',o.items.map(x=>x.qty+' × '+x.name+([x.main_name,x.drink,x.temp,x.milk,x.fries==='cheddar'?'Frites cheddar':x.fries==='nature'?'Frites nature':''].filter(Boolean).length?' — '+[x.main_name,x.drink,x.temp,x.milk,x.fries==='cheddar'?'Frites cheddar':x.fries==='nature'?'Frites nature':''].filter(Boolean).join(' / '):'')).join(' | ')),el('p',o.notes||''));const sel=el('select');for(const [v,l] of Object.entries({pending:'En attente',accepted:'Confirmée',ready:'Prête',collected:'Récupérée',rejected:'Refusée',cancelled:'Annulée'}))sel.append(new Option(l,v));sel.value=o.status;sel.onchange=async()=>{try{await api('/rest/v1/coffee643_orders?id=eq.'+o.id,{method:'PATCH',body:JSON.stringify({status:sel.value})},true);await refreshOrders()}catch(e){msg('adminmsg',e.message,true);await refreshOrders()}};a.append(sel);$('orders').append(a)}}
 $('refreshorders').onclick=refreshOrders;$('logout').onclick=async()=>{if(!demo&&session){try{await api('/auth/v1/logout',{method:'POST'},true)}catch{}}session=null;$('manage').hidden=true;$('login').hidden=false;$('adminmsg').textContent=''};
 
 // Les clés privées ne doivent jamais être présentes dans ce fichier.
@@ -2490,6 +2508,33 @@ if(isAdmin){
 // ===== Fin de la gestion des catégories =====
 
 // Démarrage client après installation de tous les modules.
+// ===== Commandes actives et historique =====
+if(isAdmin){
+  const ordersTitle=$('refreshorders').parentElement.querySelector('h2');
+  const archiveButton=el('button','Historique','secondary small');
+  archiveButton.type='button';
+  archiveButton.setAttribute('aria-pressed','false');
+  $('refreshorders').after(archiveButton);
+  function updateOrdersView(){
+    if(ordersTitle)ordersTitle.textContent=ordersArchive?'Historique des commandes':'Commandes en cours';
+    archiveButton.textContent=ordersArchive?'Retour aux commandes en cours':'Historique';
+    archiveButton.setAttribute('aria-pressed',String(ordersArchive));
+  }
+  archiveButton.onclick=()=>{
+    ordersArchive=!ordersArchive;
+    ordersRequest++;
+    orderList=[];
+    updateOrdersView();
+    $('orders').replaceChildren(el('p','Chargement des commandes…','muted'));
+    refreshOrders();
+  };
+  $('logout').addEventListener('click',()=>{
+    ordersArchive=false;ordersRequest++;updateOrdersView();
+  });
+  updateOrdersView();
+}
+// ===== Fin commandes actives et historique =====
+
 // ===== Connexion administrateur persistante =====
 if(isAdmin && !demo){
   const authStorageKey='coffee643_admin_session_v1';
