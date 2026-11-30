@@ -2042,10 +2042,182 @@ if(isAdmin){
 }
 
 // ===== Fin du paiement SumUp =====
+
+// ===== Remboursements SumUp 643 Coffee =====
+
+if(isAdmin){
+
+  const refundEndpoint =
+    '/functions/v1/coffee643-sumup-refund';
+
+  const refundBusy = new Set();
+
+  const previousRefundOrders = drawOrders;
+
+  drawOrders = function(){
+
+    previousRefundOrders();
+
+    const cards = $('orders').children;
+
+    orderList.forEach((o,i)=>{
+
+      const card = cards[i];
+
+      if(!card || o.payment_method !== 'online')return;
+
+      const labels = {
+        paid:'Payée en ligne — SumUp',
+        refund_pending:'Remboursement en cours de vérification',
+        refunded:'Remboursement confirmé par SumUp',
+        refund_failed:'Remboursement à vérifier'
+      };
+
+      const paymentLabel = card.firstElementChild;
+
+      if(paymentLabel){
+
+        paymentLabel.textContent =
+          labels[o.payment_status]
+          || 'Paiement à vérifier';
+
+        paymentLabel.style.color =
+          o.payment_status === 'paid' ||
+          o.payment_status === 'refunded'
+          ? '#187344'
+          : '#a66b17';
+
+      }
+
+      if(o.payment_status === 'refunded')return;
+
+      const canRefund =
+        o.payment_status === 'paid';
+
+      const refundButton = el(
+        'button',
+        canRefund
+          ? 'Rembourser '+euro(o.total)
+          : 'Vérifier le remboursement',
+        'secondary'
+      );
+
+      refundButton.type = 'button';
+
+      refundButton.style.width = '100%';
+      refundButton.style.marginTop = '10px';
+
+      refundButton.style.color =
+        canRefund ? '#a32d2d' : '#694531';
+
+      refundButton.disabled =
+        refundBusy.has(o.id);
+
+      const refundMessage = el('p');
+
+      refundButton.onclick = async () => {
+
+        if(refundBusy.has(o.id))return;
+
+        if(canRefund){
+
+          const confirmed = window.confirm(
+            'Confirmer le remboursement intégral de '
+            + euro(o.total)
+            + ' ?\n\nLe remboursement sera effectué '
+            + 'sur le moyen de paiement initial.'
+          );
+
+          if(!confirmed)return;
+
+        }
+
+        refundBusy.add(o.id);
+
+        refundButton.disabled = true;
+
+        refundButton.textContent =
+          'Vérification en cours…';
+
+        try{
+
+          const result = await api(
+            refundEndpoint,
+            {
+              method:'POST',
+              body:JSON.stringify({
+                action:canRefund?'refund':'check',
+                order_id:o.id,
+                amount:o.total,
+                confirm:canRefund
+              })
+            },
+            true
+          );
+
+          if(!result.success){
+
+            throw Error(
+              result.message ||
+              'Remboursement à vérifier.'
+            );
+
+          }
+
+          await refreshOrders();
+
+          msg(
+            'adminmsg',
+            result.status === 'refunded'
+              ? 'Remboursement confirmé par SumUp.'
+              : 'Remboursement à vérifier. Ne renouvelle pas la demande.'
+          );
+
+          window.alert(
+            result.message ||
+            'Vérification terminée.'
+          );
+
+        }catch(e){
+
+          await refreshOrders();
+
+          msg(
+            'adminmsg',
+            'Vérification nécessaire : '+e.message,
+            true
+          );
+
+          window.alert(
+            'Vérifie le statut dans SumUp avant '
+            + 'toute nouvelle tentative.\n\n'
+            + e.message
+          );
+
+        }finally{
+
+          refundBusy.delete(o.id);
+
+          drawOrders();
+
+        }
+
+      };
+
+      card.append(refundButton,refundMessage);
+
+    });
+
+  };
+
+}
+
+// ===== Fin des remboursements SumUp =====
 })();
 </script>
 </body>
 </html>
+
 
 
 
