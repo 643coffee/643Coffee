@@ -1484,8 +1484,14 @@ if(isAdmin){
 
 // ===== Paiement SumUp 643 Coffee =====
 
+const privatePaymentToken =
+  new URLSearchParams(location.hash.slice(1))
+    .get('sumup-test');
+
 const paymentMode = () =>
-  cfg.settings.paymentOnlineReady === true
+  privatePaymentToken
+    ? 'both'
+    : cfg.settings.paymentOnlineReady === true
     ? cfg.settings.paymentMode || 'onsite'
     : 'onsite';
 
@@ -1975,7 +1981,7 @@ if(isAdmin){
 
     drawCart();
 
-    const token = crypto.randomUUID();
+    const token = privatePaymentToken || crypto.randomUUID();
 
     rememberPayment(token);
 
@@ -2217,7 +2223,3 @@ if(isAdmin){
 </script>
 </body>
 </html>
-
-
-
-
