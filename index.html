@@ -37,7 +37,7 @@ function drawMenu(){
 
 function drawCart(){const target=$('items');target.replaceChildren();let total=0;for(const [key,line] of Object.entries(cart)){const {id,qty:q,main,drink,milk,temp,fries}=line;const p=cfg.menu.find(x=>x.id===id);if(!validLine(p,line)){delete cart[key];continue}const m=mainOptions(p).find(x=>x.id===main);total+=linePrice(p,line)*q;const r=el('div',undefined,'line row between');const label=el('div');label.append(el('span',`${q} × ${p.name}`));const detail=[m?.name,drink,temp,milk,fries==='cheddar'?'Frites cheddar (+'+euro(cheddarPrice())+'/portion)':fries==='nature'?'Frites nature':''].filter(Boolean).join(' · ');if(detail)label.append(el('p',detail,'muted'));r.append(label,el('strong',euro(linePrice(p,line)*q)));const minus=el('button','−','small secondary');minus.onclick=()=>{if(--line.qty===0)delete cart[key];drawCart()};const plus=el('button','+','small secondary');plus.onclick=()=>{line.qty++;drawCart()};r.append(minus,plus);target.append(r)}if(!total)target.append(el('p','Ton panier est vide.','muted'));$('total').textContent=euro(total);$('tocart').textContent='Mon panier · '+euro(total);$('send').disabled=demo||!cfg.settings.open||!slots.length||!total||busy;return total}
 function drawSlots(){const old=$('slot').value;$('slot').replaceChildren();$('slot').append(new Option(slots.length?'Choisir un horaire':'Aucun créneau disponible',''));for(const s of slots)$('slot').append(new Option(s.slot.slice(0,5)+' · '+s.remaining+' place(s)',s.slot));if(slots.some(s=>s.slot===old))$('slot').value=old}
-async function loadPublic(){if(demo){cfg.settings.open=false;$('banner').textContent='APERÇU — aucune commande réelle. Connexion à la nouvelle base à configurer.';drawMenu();drawSlots();drawCart();return}try{const r=await rpc('coffee643_public');const changed=JSON.stringify(cfg.menu)!==JSON.stringify(r.config.menu)||JSON.stringify(cfg.drinks)!==JSON.stringify(r.config.drinks);cfg=r.config;slots=r.slots;$('banner').textContent=cfg.settings.open?'Commande pour aujourd’hui, sous réserve de créneaux disponibles.':'Les commandes sont actuellement fermées.';if(changed||!$('menu').children.length)drawMenu();drawSlots();drawCart()}catch(e){slots=[];cfg.settings.open=false;$('banner').textContent='Commandes momentanément indisponibles. Réessaie plus tard.';drawSlots();drawCart()}}
+async function loadPublic(){if(demo){cfg.settings.open=false;$('banner').textContent='APERÇU — aucune commande réelle. Connexion à la nouvelle base à configurer.';drawMenu();drawSlots();drawCart();return}try{const r=await rpc('coffee643_public');const changed=JSON.stringify(cfg.menu)!==JSON.stringify(r.config.menu)||JSON.stringify(cfg.drinks)!==JSON.stringify(r.config.drinks)||JSON.stringify(cfg.settings.catalogLabels||{})!==JSON.stringify(r.config.settings.catalogLabels||{})||JSON.stringify(cfg.settings.customCatalogCategories||[])!==JSON.stringify(r.config.settings.customCatalogCategories||[]);cfg=r.config;slots=r.slots;$('banner').textContent=cfg.settings.open?'Commande pour aujourd’hui, sous réserve de créneaux disponibles.':'Les commandes sont actuellement fermées.';if(changed||!$('menu').children.length)drawMenu();drawSlots();drawCart()}catch(e){slots=[];cfg.settings.open=false;$('banner').textContent='Commandes momentanément indisponibles. Réessaie plus tard.';drawSlots();drawCart()}}
 $('order').onsubmit=async e=>{e.preventDefault();if(demo||busy||!cfg.settings.open||!slots.length)return;const total=drawCart();if(!total)return;busy=true;drawCart();msg('result','Transmission…');try{const payload=Object.values(cart).map(({id,qty,main,drink,milk,temp,fries})=>({id,qty,main,drink,milk,temp,fries}));const r=await rpc('coffee643_order',{p_items:payload,p_slot:$('slot').value,p_name:$('name').value,p_phone:$('phone').value,p_notes:$('notes').value,p_expected:total});tracking=r.token;try{localStorage.setItem('coffee643_tracking',tracking)}catch{}cart={};$('order').reset();msg('result','Commande reçue. Attends sa confirmation avant de te déplacer.');await track();await loadPublic()}catch(e){msg('result',e.message,true);await loadPublic()}finally{busy=false;drawMenu();drawCart()}};
 async function track(){if(!tracking||demo)return;try{const r=await rpc('coffee643_track',{p_token:tracking});$('tracking').hidden=false;$('tracktext').textContent=({pending:'En attente de confirmation',accepted:'Commande confirmée',ready:'Commande prête',collected:'Commande récupérée',rejected:'Commande refusée',cancelled:'Commande annulée'}[r.status]||r.status)+' · '+r.slot.slice(0,5)+' · '+euro(r.total)}catch(e){$('tracking').hidden=false;$('tracktext').textContent='Statut indisponible. Réessaie plus tard.'}}
 $('refreshtrack').onclick=track;$('tocart').onclick=()=>$('cart').scrollIntoView({behavior:'smooth'});
@@ -231,7 +231,7 @@ body.client-mobile .sticky button {
 <script>
 (() => {
 
-const categories = [
+const defaultCatalogCategories = [
   ["Formules déjeuner",["Formules déjeuner"],"meal"],
   ["Burgers",["Burgers"],"burger"],
   ["Paninis",["Paninis"],"panini"],
@@ -255,6 +255,50 @@ const icons = {
   cold:"M6 10h20l-3 19H9zM4 10h24M18 10l4-8h6M11 15l5-2 2 5-5 2z",
   box:"M4 9h24l-3 19H7zM4 9l4-5h16l4 5M12 16h8"
 };
+
+// Les noms affichés sont indépendants des catégories techniques du serveur.
+function catalogDefinitions(conf) {
+  const settings = conf.settings || {};
+  const labels = settings.catalogLabels || {};
+  const base = defaultCatalogCategories.map((c,i) => [
+    Object.hasOwn(labels,c[1][0]) ? labels[c[1][0]] : c[0],
+    c[1], c[2], c[1][0], i < 5 ? 'salty' : 'general'
+  ]);
+  const extra = Array.isArray(settings.customCatalogCategories)
+    ? settings.customCatalogCategories : [];
+  const seen = new Set(base.map(c=>c[3]));
+  for(const entry of extra) {
+    if(!entry || typeof entry.id !== 'string' || seen.has(entry.id)) continue;
+    const group = entry.group === 'salty' ? 'salty' : 'general';
+    base.push([String(entry.name || 'Autre catégorie'),[],group==='salty'?'meal':'coffee',entry.id,group]);
+    seen.add(entry.id);
+  }
+  // Ne jamais masquer une catégorie technique historique inconnue.
+  for(const p of conf.menu || []) {
+    if(p.catalogCategoryId && seen.has(p.catalogCategoryId)) continue;
+    if(base.some(c=>c[1].includes(p.category))) continue;
+    const id = 'legacy:'+p.category;
+    if(seen.has(id)) continue;
+    const group = ['Formule déjeuner','Formules déjeuner','Burgers','Paninis','Wrap','Wraps','Frites maison','Frites maisons'].includes(p.category)?'salty':'general';
+    base.push([Object.hasOwn(labels,id)?labels[id]:p.category,[p.category],group==='salty'?'meal':'coffee',id,group]);
+    seen.add(id);
+  }
+  return base;
+}
+function belongsToCatalog(p,c) {
+  return !!c && (p.catalogCategoryId
+    ? p.catalogCategoryId===c[3]
+    : c[1].includes(p.category));
+}
+let categories = catalogDefinitions(cfg);
+function syncCatalog() {
+  const old = categories[currentCategory]?.[3];
+  const next = catalogDefinitions(cfg);
+  const i = next.findIndex(c=>c[3]===old);
+  categories = next;
+  if(i>=0) currentCategory=i;
+  else {currentCategory=0;page='home';}
+}
 
 function makeIcon(type) {
   const ns = "http://www.w3.org/2000/svg";
@@ -338,6 +382,7 @@ function listButton(name, price, type, description, action) {
 }
 
 function groupFor(p) {
+  if(p.catalogCategoryId) return "";
   if(p.category === "Lattes") return "latte";
   if(p.category === "Matcha & Ube"
      && p.id !== "ma_ube"
@@ -353,7 +398,7 @@ function availableProducts() {
 
 function selectedCategoryProducts() {
   return availableProducts().filter(p =>
-    categories[currentCategory][1].includes(p.category)
+    belongsToCatalog(p,categories[currentCategory])
   );
 }
 
@@ -529,6 +574,7 @@ function renderProduct(p,target) {
 
 drawMenu = function() {
 
+  syncCatalog();
   menu.replaceChildren();
   $("tabs").replaceChildren();
   title.hidden = page !== "home";
@@ -539,16 +585,17 @@ drawMenu = function() {
 
     categories.forEach((c,i) => {
       const products = availableProducts().filter(
-        p => c[1].includes(p.category)
+        p => belongsToCatalog(p,c)
       );
 
       if(!products.length) return;
 
       const b = el("button",undefined,"category-button");
       b.type = "button";
+      b.dataset.catalogId = c[3];
 
       const label = el("span",c[0]);
-      if(i === 5) label.append(el("small","Formules goûter"));
+      if(c[3] === "Snacks & gourmandises") label.append(el("small","Formules goûter"));
 
       b.append(makeIcon(c[2]),label);
 
@@ -611,7 +658,7 @@ drawMenu = function() {
     el("h2",category[0])
   );
 
-  const ordered = currentCategory === 5
+  const ordered = category[3] === "Snacks & gourmandises"
     ? [...products].sort((a,b) =>
       Number(b.category === "Formules goûter") -
       Number(a.category === "Formules goûter"))
@@ -1332,7 +1379,7 @@ if(isAdmin){
     if(!planningActive())return;
 
     const note=menu.querySelector('[data-schedule-note]');
-    const g=currentCategory<5?'salty':'general';
+    const g=categories[currentCategory]?.[4] || 'general';
 
     if(note)note.textContent=availabilityText(g);
 
@@ -1406,11 +1453,9 @@ if(isAdmin){
 
       menu.querySelectorAll('.category-button').forEach(b=>{
 
-        const label=b.querySelector('span')?.firstChild?.textContent;
+        const c=categories.find(c=>c[3]===b.dataset.catalogId);
 
-        const i=categories.findIndex(c=>c[0]===label);
-
-        if(i>=0)b.dataset.scheduleCategory=i<5?'salty':'general';
+        if(c)b.dataset.scheduleCategory=c[4];
       });
 
     }else{
@@ -2219,6 +2264,172 @@ if(isAdmin){
 }
 
 // ===== Fin des remboursements SumUp =====
+
+// ===== Gestion de la carte par catégories =====
+if(isAdmin){
+  const form=$('menuf');
+  const editor=$('editor');
+  const help=form.previousElementSibling;
+  if(help?.tagName==='P') help.textContent='Choisis une catégorie, modifie tes articles et enregistre la carte. Les options des formules existantes sont conservées.';
+  const saveButton=form.querySelector('button:not([type="button"])');
+  if(saveButton) saveButton.textContent='Enregistrer toutes les modifications';
+  const style=el('style');
+  style.textContent=`
+  #editor .catalog-admin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:12px 0}
+  #editor .catalog-admin-category{text-align:left;background:#eadac7;color:#51301f;border:1px solid #d8c4ad;padding:12px;min-height:56px}
+  #editor .catalog-admin-category.active{background:#65402b;color:#fff}
+  #editor .catalog-admin-category small{display:block;color:inherit;font-weight:400;font-size:12px}
+  #editor .catalog-admin-box{background:#fffaf3;border:1px solid #e4d2bc;border-radius:12px;padding:12px;margin:12px 0}
+  #editor .catalog-admin-article{border-top:1px solid #e4d2bc;padding:12px 0}
+  #editor .catalog-admin-article label{margin:5px 0}
+  #editor .catalog-admin-article textarea{min-height:60px}
+  #editor .catalog-admin-status{margin:8px 0;min-height:20px}
+  `;
+  document.head.append(style);
+  let draft=null, baseline='', activeId=null, dirty=false, savingCatalog=false, owner=null;
+  const signature=c=>JSON.stringify([c.menu,c.drinks,c.settings.cheddarPrice,c.settings.cheddarAvailable,c.settings.catalogLabels||{},c.settings.customCatalogCategories||[]]);
+  const categoryStatus=el('p',undefined,'muted catalog-admin-status');
+  categoryStatus.setAttribute('role','status');
+  function markDirty(){
+    dirty=true;
+    categoryStatus.className='muted catalog-admin-status';
+    categoryStatus.textContent='Modifications non enregistrées.';
+  }
+  function makeButton(text,fn,cls='secondary'){
+    const b=el('button',text,cls);b.type='button';b.onclick=fn;return b;
+  }
+  function field(label,control){const l=el('label',label);l.append(control);return l;}
+  function textField(value,max=100){const input=el('input');input.type='text';input.value=value||'';input.maxLength=max;return input;}
+  function changeLabel(id,name){
+    const entry=draft.settings.customCatalogCategories.find(c=>c.id===id);
+    if(entry)entry.name=name;
+    else draft.settings.catalogLabels[id]=name;
+    markDirty();
+  }
+  function categoryRows(){return catalogDefinitions(draft);}
+  function validCategoryName(name,id){
+    const normalized=name.trim();
+    if(!normalized||normalized.length>100)throw Error('Indique un nom de catégorie (1 à 100 caractères).');
+    if(categoryRows().some(c=>c[3]!==id&&c[0].trim().toLocaleLowerCase('fr-FR')===normalized.toLocaleLowerCase('fr-FR')))throw Error('Ce nom de catégorie existe déjà.');
+    return normalized;
+  }
+  function renderCatalogEditor(){
+    editor.replaceChildren();
+    editor.append(el('h3','Mes catégories'));
+    const grid=el('div',undefined,'catalog-admin-grid');
+    const rows=categoryRows();
+    if(!rows.some(c=>c[3]===activeId))activeId=null;
+    for(const c of rows){
+      const count=draft.menu.filter(p=>belongsToCatalog(p,c)).length;
+      const b=makeButton(c[0],()=>{activeId=c[3];renderCatalogEditor();},'catalog-admin-category'+(activeId===c[3]?' active':''));
+      b.append(el('small',count+' article'+(count!==1?'s':'')));
+      b.setAttribute('aria-pressed',String(activeId===c[3]));
+      grid.append(b);
+    }
+    editor.append(grid);
+    const createBox=el('div',undefined,'catalog-admin-box');
+    const details=el('details');
+    details.append(el('summary','+ Créer une catégorie'));
+    const newName=textField('');newName.placeholder='Ex. Boissons de saison';
+    const group=el('select');group.append(new Option('Boissons et gourmandises — horaires généraux','general'),new Option('Salé — horaires du midi','salty'));
+    details.append(field('Nom de la catégorie',newName),field('Créneaux de commande',group),makeButton('Créer la catégorie',()=>{
+      try{
+        const name=validCategoryName(newName.value,null);
+        const id='catalog_'+crypto.randomUUID();
+        draft.settings.customCatalogCategories.push({id,name,group:group.value});
+        activeId=id;markDirty();renderCatalogEditor();
+      }catch(e){categoryStatus.className='error catalog-admin-status';categoryStatus.textContent=e.message;}
+    }));
+    createBox.append(details);editor.append(createBox);
+    const c=rows.find(x=>x[3]===activeId);
+    if(c){
+      const panel=el('div',undefined,'catalog-admin-box');
+      panel.append(el('h3','Modifier la catégorie'));
+      const rename=textField(c[0]);
+      rename.addEventListener('input',()=>changeLabel(c[3],rename.value));
+      // Actualise le bouton sans perdre les changements en cours.
+      rename.addEventListener('blur',()=>{
+        try{const value=validCategoryName(rename.value,c[3]);changeLabel(c[3],value);}
+        catch(e){categoryStatus.className='error catalog-admin-status';categoryStatus.textContent=e.message;}
+      });
+      const heading=field('Nom affiché côté client',rename);
+      panel.append(heading,el('p',c[4]==='salty'?'Créneaux : service du midi.':'Créneaux : boissons et gourmandises.','muted'));
+      const products=draft.menu.filter(p=>belongsToCatalog(p,c));
+      if(!products.length)panel.append(el('p','Aucun article dans cette catégorie.','muted'));
+      for(const p of products){
+        const row=el('div',undefined,'catalog-admin-article');
+        const name=textField(p.name);
+        name.addEventListener('input',()=>{p.name=name.value;markDirty();});
+        const price=el('input');price.type='number';price.min='0';price.max='1000';price.step='0.01';price.value=(p.price/100).toFixed(2);
+        price.addEventListener('input',()=>{p.price=price.value.trim()===''?null:Math.round(Number(price.value)*100);markDirty();});
+        const desc=el('textarea');desc.rows=2;desc.maxLength=1000;desc.value=p.description||'';
+        desc.addEventListener('input',()=>{p.description=desc.value;markDirty();});
+        const available=el('input');available.type='checkbox';available.checked=!!p.available;
+        available.addEventListener('change',()=>{p.available=available.checked;markDirty();});
+        const availableLabel=el('label',' Disponible à la vente');availableLabel.prepend(available);
+        row.append(field('Nom de l’article',name),field('Prix (€)',price),field('Description',desc),availableLabel);
+        if(p.onsite)row.append(el('small','Vente sur place uniquement.','muted'));
+        panel.append(row);
+      }
+      panel.append(makeButton('+ Ajouter un article',()=>{
+        const custom=draft.settings.customCatalogCategories.some(x=>x.id===c[3]);
+        const raw=custom?(c[4]==='salty'?'Paninis':'Snacks & gourmandises'):c[1][0];
+        // L'identifiant de catégorie visible ne modifie jamais les règles de créneaux.
+        const p={id:'item_'+crypto.randomUUID(),category:raw,name:'Nouvel article',description:'',price:0,available:false};
+        if(custom)p.catalogCategoryId=c[3];
+        draft.menu.push(p);markDirty();renderCatalogEditor();
+      }));
+      panel.append(el('small','Les nouveaux articles sont des produits simples, désactivés tant que tu ne les rends pas disponibles.','muted'));
+      editor.append(panel);
+    }else editor.append(el('p','Appuie sur une catégorie pour afficher ses articles.','muted'));
+    editor.append(categoryStatus);
+  }
+  drawEditor=function(){
+    if(dirty&&owner===session&&draft){renderCatalogEditor();return;}
+    owner=session;draft=structuredClone(cfg);baseline=signature(cfg);dirty=false;
+    draft.settings.catalogLabels={...(draft.settings.catalogLabels||{})};
+    draft.settings.customCatalogCategories=Array.isArray(draft.settings.customCatalogCategories)?draft.settings.customCatalogCategories:[];
+    $('cheddarprice').value=(cheddarPrice()/100).toFixed(2);
+    $('cheddaravailable').checked=cheddarAvailable();
+    $('drinkchoices').value=drinks().join('\n');
+    categoryStatus.className='muted catalog-admin-status';categoryStatus.textContent='';
+    renderCatalogEditor();
+  };
+  for(const id of ['cheddarprice','cheddaravailable','drinkchoices'])$(id).addEventListener('input',markDirty);
+  form.onsubmit=async e=>{
+    e.preventDefault();if(!draft||savingCatalog)return;
+    try{
+      const rows=categoryRows();
+      for(const c of rows){const name=validCategoryName(c[0],c[3]);if(name!==c[0])changeLabel(c[3],name);}
+      const ids=new Set();
+      for(const p of draft.menu){
+        p.name=p.name.trim();
+        if(!p.name||p.name.length>100)throw Error('Chaque article doit avoir un nom valide.');
+        if(ids.has(p.id))throw Error('Identifiant article en double.');ids.add(p.id);
+        if(!Number.isInteger(p.price)||p.price<0||p.price>100000||(p.available&&p.price===0))throw Error('Prix invalide pour '+p.name+'.');
+      }
+      if(!$('cheddarprice').value.trim())throw Error('Renseigne le prix du supplément cheddar.');
+      const cheddar=Math.round(Number($('cheddarprice').value)*100);
+      if(!Number.isInteger(cheddar)||cheddar<0||cheddar>2000)throw Error('Supplément cheddar invalide.');
+      const soda=[...new Set($('drinkchoices').value.split('\n').map(x=>x.trim()).filter(Boolean))];
+      if(!soda.length||soda.length>20||soda.some(x=>x.length>80))throw Error('Renseigne entre 1 et 20 boissons de 80 caractères maximum.');
+      savingCatalog=true;if(saveButton)saveButton.disabled=true;
+      const remote=demo?cfg:(await api('/rest/v1/coffee643_config?id=eq.1&select=data',{},true))[0]?.data;
+      if(!remote)throw Error('Accès refusé.');
+      if(signature(remote)!==baseline)throw Error('La carte a été modifiée ailleurs. Recharge la page avant de recommencer pour éviter d’écraser des données.');
+      const next=structuredClone(remote);
+      next.menu=structuredClone(draft.menu);next.drinks=soda;
+      next.settings.cheddarPrice=cheddar;next.settings.cheddarAvailable=$('cheddaravailable').checked;
+      next.settings.catalogLabels=structuredClone(draft.settings.catalogLabels);
+      next.settings.customCatalogCategories=structuredClone(draft.settings.customCatalogCategories);
+      await saveConfig(next);dirty=false;drawEditor();
+      categoryStatus.className='ok catalog-admin-status';categoryStatus.textContent='Carte enregistrée. Les clients verront les changements après actualisation.';
+    }catch(e){categoryStatus.className='error catalog-admin-status';categoryStatus.textContent=e.message;msg('adminmsg',e.message,true);}
+    finally{savingCatalog=false;if(saveButton)saveButton.disabled=false;}
+  };
+}
+// ===== Fin de la gestion des catégories =====
+
 })();
 </script>
 </body>
