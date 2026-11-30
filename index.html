@@ -2884,5 +2884,516 @@ if(isAdmin){
 if(!isAdmin)loadPublic();
 })();
 </script>
+  
+<style>
+#devis643[hidden] {
+  display: none !important;
+}
+
+#devis643 {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  background: #f4ede3;
+  overflow-y: auto;
+  padding: 20px 16px 40px;
+  color: #432f24;
+}
+
+#devis643 * {
+  box-sizing: border-box;
+}
+
+#devis643 .devis-container {
+  max-width: 550px;
+  margin: 0 auto;
+}
+
+#devis643 .devis-brand {
+  font-family: Georgia, serif;
+  font-size: 30px;
+  font-weight: 800;
+  text-align: center;
+  margin: 20px 0;
+}
+
+#devis643 .devis-card {
+  background: #fffcf7;
+  border: 1px solid #e1d5c6;
+  border-radius: 22px;
+  padding: 24px;
+}
+
+#devis643 h1 {
+  font-family: Georgia, serif;
+  font-size: 28px;
+  text-align: center;
+  margin: 0 0 12px;
+}
+
+#devis643 .devis-intro {
+  text-align: center;
+  color: #806b5c;
+  font-size: 14px;
+  margin-bottom: 25px;
+}
+
+#devis643 label {
+  display: block;
+  font-weight: 600;
+  font-size: 14px;
+  margin: 16px 0 6px;
+}
+
+#devis643 input,
+#devis643 textarea {
+  display: block;
+  width: 100%;
+  padding: 13px;
+  border: 1px solid #d8c8b8;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #432f24;
+  font: inherit;
+  font-size: 16px;
+}
+
+#devis643 textarea {
+  min-height: 120px;
+  resize: vertical;
+}
+
+#devis643 input:focus,
+#devis643 textarea:focus {
+  outline: 2px solid #a68a72;
+  outline-offset: 1px;
+}
+
+#devis643 .devis-submit {
+  width: 100%;
+  padding: 15px;
+  border: 0;
+  border-radius: 12px;
+  background: #78553e;
+  color: white;
+  font-size: 16px;
+  font-weight: 700;
+  margin-top: 24px;
+  cursor: pointer;
+}
+
+#devis643 .devis-submit:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+
+#devis643 .devis-back {
+  background: transparent;
+  border: 1px solid #d8c8b8;
+  border-radius: 10px;
+  padding: 10px 16px;
+  color: #432f24;
+  cursor: pointer;
+}
+
+#devis643 .devis-privacy {
+  font-size: 11px;
+  line-height: 1.5;
+  color: #806b5c;
+  margin-top: 18px;
+}
+
+#devis643 .devis-status {
+  text-align: center;
+  margin-top: 15px;
+  font-size: 14px;
+}
+
+#devis643 .devis-success {
+  text-align: center;
+  padding: 30px 10px;
+}
+
+#devis643 .devis-success h2 {
+  font-family: Georgia, serif;
+  font-size: 25px;
+}
+</style>
+
+<section id="devis643" hidden
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="devis643-title">
+
+  <div class="devis-container">
+
+    <button type="button"
+            class="devis-back"
+            id="devis643-retour">
+      &#8249; Retour
+    </button>
+
+    <div class="devis-brand">
+      643 Coffee &amp; Co
+    </div>
+
+    <div class="devis-card">
+
+      <div id="devis643-content">
+
+        <h1 id="devis643-title">Demander un devis</h1>
+
+        <p class="devis-intro">
+          Parle-moi de ton événement pour recevoir
+          une proposition personnalisée.
+        </p>
+
+        <form id="devis643-form"
+              action="https://formspree.io/f/mnpdrbjz"
+              method="POST">
+
+          <input type="hidden"
+                 name="_subject"
+                 value="Nouvelle demande de devis - 643 Coffee & Co">
+
+          <label for="devis643-nom">
+            Nom et prénom *
+          </label>
+          <input id="devis643-nom"
+                 name="Nom et prénom"
+                 type="text"
+                 autocomplete="name"
+                 placeholder="Votre nom et prénom"
+                 required>
+
+          <label for="devis643-email">
+            Adresse e-mail *
+          </label>
+          <input id="devis643-email"
+                 name="email"
+                 type="email"
+                 autocomplete="email"
+                 placeholder="Votre adresse e-mail"
+                 required>
+
+          <label for="devis643-tel">
+            Numéro de téléphone *
+          </label>
+          <input id="devis643-tel"
+                 name="Téléphone"
+                 type="tel"
+                 autocomplete="tel"
+                 placeholder="06 00 00 00 00"
+                 required>
+
+          <label for="devis643-date">
+            Date de l'événement *
+          </label>
+          <input id="devis643-date"
+                 name="Date de l'événement"
+                 type="date"
+                 required>
+
+          <label for="devis643-lieu">
+            Lieu de l'événement *
+          </label>
+          <input id="devis643-lieu"
+                 name="Lieu"
+                 type="text"
+                 placeholder="Ville ou adresse"
+                 required>
+
+          <label for="devis643-personnes">
+            Nombre de personnes *
+          </label>
+          <input id="devis643-personnes"
+                 name="Nombre de personnes"
+                 type="number"
+                 min="1"
+                 step="1"
+                 placeholder="Nombre d'invités"
+                 required>
+
+          <label for="devis643-message">
+            Votre message *
+          </label>
+          <textarea id="devis643-message"
+                    name="message"
+                    placeholder="Décrivez votre événement et vos besoins..."
+                    required></textarea>
+
+          <div hidden>
+            <input type="text"
+                   name="_gotcha"
+                   tabindex="-1"
+                   autocomplete="off">
+          </div>
+
+          <button type="submit"
+                  class="devis-submit"
+                  id="devis643-submit">
+            Envoyer ma demande
+          </button>
+
+          <p id="devis643-status"
+             class="devis-status"
+             role="status"
+             aria-live="polite"></p>
+
+          <p class="devis-privacy">
+            Les informations transmises sont utilisées
+            pour répondre à votre demande de devis.
+            Vous pouvez exercer vos droits concernant
+            vos données personnelles en écrivant à
+            643coffee@gmail.com.
+          </p>
+
+        </form>
+
+      </div>
+
+      <div id="devis643-success"
+           class="devis-success"
+           hidden>
+
+        <h2>Merci pour votre demande !</h2>
+
+        <p>
+          Votre demande de devis a bien été envoyée.
+          Je reviendrai vers vous dans les meilleurs délais.
+        </p>
+
+        <p>À bientôt,<br>643 Coffee &amp; Co</p>
+
+        <button type="button"
+                class="devis-submit"
+                id="devis643-accueil">
+          Revenir au site
+        </button>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</section>
+
+<script>
+(function () {
+
+  const panel = document.getElementById('devis643');
+  const form = document.getElementById('devis643-form');
+  const submit = document.getElementById('devis643-submit');
+  const status = document.getElementById('devis643-status');
+  const content = document.getElementById('devis643-content');
+  const success = document.getElementById('devis643-success');
+
+  let previousOverflow = '';
+  let previousFocus = null;
+  let sending = false;
+
+  function openDevis(addHistory = true) {
+
+    if (!panel.hidden) return;
+
+    previousFocus = document.activeElement;
+    previousOverflow = document.body.style.overflow;
+
+    panel.hidden = false;
+    document.body.style.overflow = 'hidden';
+
+    if (addHistory) {
+      history.pushState(
+        { devis643: true },
+        '',
+        location.pathname + location.search + '#devis'
+      );
+    }
+
+    panel.scrollTop = 0;
+
+    document.getElementById('devis643-retour').focus();
+  }
+
+  function hideDevis() {
+
+    if (panel.hidden) return;
+
+    panel.hidden = true;
+    document.body.style.overflow = previousOverflow;
+
+    if (previousFocus && previousFocus.isConnected) {
+      previousFocus.focus();
+    }
+  }
+
+  function closeDevis() {
+
+    if (sending) return;
+
+    if (history.state && history.state.devis643) {
+      history.back();
+    } else {
+      history.replaceState(
+        history.state,
+        '',
+        location.pathname + location.search
+      );
+      hideDevis();
+    }
+  }
+
+  // Remplace les anciens liens de devis,
+  // sans modifier les autres liens Little 643.
+
+  document.addEventListener('click', function (event) {
+
+    const link = event.target.closest('a, button');
+
+    if (!link || panel.contains(link)) return;
+
+    const label = link.textContent
+      .trim()
+      .replace(/\s+/g, ' ')
+      .toLowerCase();
+
+    if (
+      label === 'demander un devis' ||
+      label === 'devis événementiel'
+    ) {
+
+      event.preventDefault();
+      event.stopImmediatePropagation();
+
+      openDevis();
+    }
+
+  }, true);
+
+  document.getElementById('devis643-retour')
+    .addEventListener('click', closeDevis);
+
+  document.getElementById('devis643-accueil')
+    .addEventListener('click', function () {
+      content.hidden = false;
+      success.hidden = true;
+      status.textContent = '';
+      closeDevis();
+    });
+
+  window.addEventListener('popstate', function () {
+
+    if (location.hash === '#devis') {
+      openDevis(false);
+    } else {
+      hideDevis();
+    }
+
+  });
+
+  document.addEventListener('keydown', function (event) {
+
+    if (panel.hidden) return;
+
+    if (event.key === 'Escape') {
+      closeDevis();
+    }
+
+    if (event.key === 'Tab') {
+
+      const items = Array.from(
+        panel.querySelectorAll(
+          'button, input, textarea, a[href]'
+        )
+      ).filter(function (item) {
+        return !item.disabled &&
+               item.tabIndex >= 0 &&
+               item.getClientRects().length > 0;
+      });
+
+      const first = items[0];
+      const last = items[items.length - 1];
+
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey &&
+                 document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+  });
+
+  // Empêche de sélectionner une date passée.
+
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, '0');
+  const day = String(today.getDate()).padStart(2, '0');
+
+  document.getElementById('devis643-date').min =
+    year + '-' + month + '-' + day;
+
+  // Envoi sécurisé via Formspree.
+
+  form.addEventListener('submit', async function (event) {
+
+    event.preventDefault();
+
+    if (sending || !form.reportValidity()) return;
+
+    sending = true;
+    submit.disabled = true;
+    submit.textContent = 'Envoi en cours...';
+    status.textContent = '';
+
+    try {
+
+      const response = await fetch(form.action, {
+        method: 'POST',
+        body: new FormData(form),
+        headers: {
+          'Accept': 'application/json'
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error('Envoi non confirmé');
+      }
+
+      form.reset();
+      content.hidden = true;
+      success.hidden = false;
+      panel.scrollTop = 0;
+
+      document.getElementById('devis643-accueil').focus();
+
+    } catch (error) {
+
+      status.textContent =
+        "Votre demande n'a pas pu être envoyée. " +
+        "Veuillez réessayer ou nous contacter à " +
+        "643coffee@gmail.com.";
+
+      status.style.color = '#a13b30';
+
+    } finally {
+
+      sending = false;
+      submit.disabled = false;
+      submit.textContent = 'Envoyer ma demande';
+
+    }
+
+  });
+
+  if (location.hash === '#devis') {
+    openDevis(false);
+  }
+
+})();
+</script>
 </body>
 </html>
