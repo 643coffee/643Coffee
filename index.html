@@ -10,6 +10,14 @@ const SEED={"menu":[{"id":"fpan","category":"Formules déjeuner","name":"Formule
 const $=id=>document.getElementById(id), el=(tag,text,cls)=>{const a=document.createElement(tag);if(text!==undefined)a.textContent=text;if(cls)a.className=cls;return a}, euro=n=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(n/100);
 const isAdmin=new URLSearchParams(location.search).get('admin')==='1', demo=!URL_SB||!KEY_SB;
 let publicConfigLoaded=false, onPublicConfig=()=>{};
+function mergePickupTimes(quarterTimes,generalTimes){
+  const map=new Map((quarterTimes||[]).map(x=>[x.slot,x]));
+  for(const x of (Array.isArray(generalTimes)?generalTimes:[])){
+    const old=map.get(x.slot);
+    map.set(x.slot,old?{...old,groups:[...new Set([...(old.groups||[]),'general'])]}:x);
+  }
+  return [...map.values()].sort((a,b)=>a.slot.localeCompare(b.slot));
+}
 let cfg=structuredClone(SEED),cart={},category='Formules',session=null,slots=[],orderList=[],tracking=null,busy=false;
 async function api(path,opts={},auth=false){if(demo)throw Error('Projet Supabase non raccordé');const headers={apikey:KEY_SB,'Content-Type':'application/json',...(auth?{Authorization:'Bearer '+session.access_token}:{}),...(opts.headers||{})};const r=await fetch(URL_SB+path,{...opts,headers});const body=await r.json().catch(()=>null);if(!r.ok)throw Error(body?.message||body?.msg||'Transmission impossible');return body}
 const rpc=(name,body={})=>api('/rest/v1/rpc/'+name,{method:'POST',body:JSON.stringify(body)});
@@ -38,7 +46,7 @@ function drawMenu(){
 
 function drawCart(){const target=$('items');target.replaceChildren();let total=0;for(const [key,line] of Object.entries(cart)){const {id,qty:q,main,drink,milk,temp,fries}=line;const p=cfg.menu.find(x=>x.id===id);if(!validLine(p,line)){delete cart[key];continue}const m=mainOptions(p).find(x=>x.id===main);total+=linePrice(p,line)*q;const r=el('div',undefined,'line row between');const label=el('div');label.append(el('span',`${q} × ${p.name}`));const detail=[m?.name,drink,temp,milk,fries==='cheddar'?'Frites cheddar (+'+euro(cheddarPrice())+'/portion)':fries==='nature'?'Frites nature':''].filter(Boolean).join(' · ');if(detail)label.append(el('p',detail,'muted'));r.append(label,el('strong',euro(linePrice(p,line)*q)));const minus=el('button','−','small secondary');minus.onclick=()=>{if(--line.qty===0)delete cart[key];drawCart()};const plus=el('button','+','small secondary');plus.onclick=()=>{line.qty++;drawCart()};r.append(minus,plus);target.append(r)}if(!total)target.append(el('p','Ton panier est vide.','muted'));$('total').textContent=euro(total);$('tocart').textContent='Mon panier · '+euro(total);$('send').disabled=demo||!cfg.settings.open||!slots.length||!total||busy;return total}
 function drawSlots(){const old=$('slot').value;$('slot').replaceChildren();$('slot').append(new Option(slots.length?'Choisir un horaire':'Aucun créneau disponible',''));for(const s of slots)$('slot').append(new Option(s.slot.slice(0,5)+' · '+s.remaining+' place(s)',s.slot));if(slots.some(s=>s.slot===old))$('slot').value=old}
-async function loadPublic(){if(demo){cfg.settings.open=false;$('banner').textContent='APERÇU — aucune commande réelle. Connexion à la nouvelle base à configurer.';drawMenu();drawSlots();drawCart();return}try{const r=await rpc('coffee643_public');const changed=JSON.stringify(cfg.menu)!==JSON.stringify(r.config.menu)||JSON.stringify(cfg.drinks)!==JSON.stringify(r.config.drinks)||JSON.stringify(cfg.settings.catalogLabels||{})!==JSON.stringify(r.config.settings.catalogLabels||{})||JSON.stringify(cfg.settings.customCatalogCategories||[])!==JSON.stringify(r.config.settings.customCatalogCategories||[]);cfg=r.config;slots=r.slots;publicConfigLoaded=true;onPublicConfig();$('banner').textContent=cfg.settings.open?'Commande pour aujourd’hui, sous réserve de créneaux disponibles.':'Les commandes sont actuellement fermées.';if(changed||!$('menu').children.length)drawMenu();drawSlots();drawCart()}catch(e){slots=[];cfg.settings.open=false;$('banner').textContent='Commandes momentanément indisponibles. Réessaie plus tard.';drawSlots();drawCart()}}
+async function loadPublic(){if(demo){cfg.settings.open=false;$('banner').textContent='APERÇU — aucune commande réelle. Connexion à la nouvelle base à configurer.';drawMenu();drawSlots();drawCart();return}try{const r=await rpc('coffee643_public');const changed=JSON.stringify(cfg.menu)!==JSON.stringify(r.config.menu)||JSON.stringify(cfg.drinks)!==JSON.stringify(r.config.drinks)||JSON.stringify(cfg.settings.catalogLabels||{})!==JSON.stringify(r.config.settings.catalogLabels||{})||JSON.stringify(cfg.settings.customCatalogCategories||[])!==JSON.stringify(r.config.settings.customCatalogCategories||[]);cfg=r.config;slots=mergePickupTimes(r.slots,r.generalTimes);publicConfigLoaded=true;onPublicConfig();$('banner').textContent=cfg.settings.open?'Commande pour aujourd’hui, sous réserve de créneaux disponibles.':'Les commandes sont actuellement fermées.';if(changed||!$('menu').children.length)drawMenu();drawSlots();drawCart()}catch(e){slots=[];cfg.settings.open=false;$('banner').textContent='Commandes momentanément indisponibles. Réessaie plus tard.';drawSlots();drawCart()}}
 $('order').onsubmit=async e=>{e.preventDefault();if(demo||busy||!cfg.settings.open||!slots.length)return;const total=drawCart();if(!total)return;busy=true;drawCart();msg('result','Transmission…');try{const payload=Object.values(cart).map(({id,qty,main,drink,milk,temp,fries})=>({id,qty,main,drink,milk,temp,fries}));const r=await rpc('coffee643_order',{p_items:payload,p_slot:$('slot').value,p_name:$('name').value,p_phone:$('phone').value,p_notes:$('notes').value,p_expected:total});tracking=r.token;try{localStorage.setItem('coffee643_tracking',tracking)}catch{}cart={};$('order').reset();msg('result','Commande reçue. Attends sa confirmation avant de te déplacer.');await track();await loadPublic()}catch(e){msg('result',e.message,true);await loadPublic()}finally{busy=false;drawMenu();drawCart()}};
 async function track(){if(!tracking||demo)return;try{const r=await rpc('coffee643_track',{p_token:tracking});$('tracking').hidden=false;$('tracktext').textContent=({pending:'En attente de confirmation',accepted:'Commande confirmée',ready:'Commande prête',collected:'Commande récupérée',rejected:'Commande refusée',cancelled:'Commande annulée'}[r.status]||r.status)+' · '+r.slot.slice(0,5)+' · '+euro(r.total)}catch(e){$('tracking').hidden=false;$('tracktext').textContent='Statut indisponible. Réessaie plus tard.'}}
 $('refreshtrack').onclick=track;$('tocart').onclick=()=>$('cart').scrollIntoView({behavior:'smooth'});
@@ -827,7 +835,8 @@ const cartGroups = () => [...new Set(
 )];
 
 const compatibleSlots = () => planningActive()
-  ? slots.filter(s => cartGroups().every(g=>s.groups?.includes(g)))
+  ? slots.filter(s => cartGroups().every(g=>s.groups?.includes(g)) &&
+      (!cartGroups().includes('salty') || Number(s.slot.slice(3,5))%15===0))
   : slots;
 
 const todayParis = () => {
@@ -1315,33 +1324,60 @@ if(isAdmin){
 }else{
 
   const oldDrawSlots=drawSlots;
+  const slotSelect=$('slot');
+  const slotLabel=slotSelect.closest('label');
+  const freeTime=el('input');
+  freeTime.id='coffee643FreePickup';
+  freeTime.type='time';
+  freeTime.step='60';
+  freeTime.hidden=true;
+  freeTime.disabled=true;
+  freeTime.setAttribute('aria-label','Heure de retrait souhaitée');
+  const freeHint=el('small',undefined,'muted');
+  freeHint.hidden=true;
+  slotLabel.append(freeTime,freeHint);
+  let wasFree=false;
+  const isFreePickup=()=>planningActive() && cartGroups().length>0 && !cartGroups().includes('salty');
+
+  function syncFreePickup(){
+    if(!isFreePickup())return;
+    const valid=compatibleSlots();
+    const requested=freeTime.value;
+    const found=valid.find(x=>x.slot.slice(0,5)===requested);
+    slotSelect.value=found?found.slot:'';
+    const warning=requested&&!found?'Cette heure est indisponible. Choisis une autre heure.':'';
+    freeTime.setCustomValidity(warning);
+    freeHint.textContent=warning || (valid.length?'Saisis ton heure (ex. 15:37), pendant les horaires disponibles.':'Aucune heure disponible actuellement.');
+    $('send').disabled=demo||!cfg.settings.open||busy||!found||!Object.keys(cart).length;
+  }
+  freeTime.addEventListener('input',syncFreePickup);
+  freeTime.addEventListener('change',syncFreePickup);
 
   drawSlots=function(){
-
-    if(!planningActive())return oldDrawSlots();
-
-    const valid=compatibleSlots();
-    const old=$('slot').value;
-
-    $('slot').replaceChildren(
-      new Option(
-        valid.length?'Choisir un horaire':'Aucun créneau compatible',
-        ''
-      )
-    );
-
-    valid.forEach(s=>$('slot').append(
-      new Option(
-        s.slot.slice(0,5)+' · '+s.remaining+' place(s)',
-        s.slot
-      )
-    ));
-
-    if(valid.some(s=>s.slot===old))$('slot').value=old;
-
-    $('send').disabled=
-      demo||!cfg.settings.open||busy
-      ||!valid.length||!Object.keys(cart).length;
+    const free=isFreePickup();
+    const old=slotSelect.value;
+    slotLabel.firstChild.textContent=free?"Heure de retrait souhaitée aujourd’hui":"Créneau de retrait aujourd’hui";
+    slotSelect.hidden=free;
+    slotSelect.required=!free;
+    freeTime.hidden=!free;
+    freeTime.disabled=!free;
+    freeTime.required=free;
+    freeHint.hidden=!free;
+    if(!free)freeTime.setCustomValidity('');
+    if(!planningActive()) {wasFree=false;return oldDrawSlots();}
+    const valid=compatibleSlots().filter(x=>free||Number(x.slot.slice(3,5))%15===0);
+    slotSelect.replaceChildren(new Option(valid.length?(free?'Saisir une heure':'Choisir un créneau'):(free?'Aucune heure disponible':'Aucun créneau compatible'),''));
+    valid.forEach(x=>slotSelect.append(new Option(x.slot.slice(0,5)+(free?'':' · '+x.remaining+' place(s)'),x.slot)));
+    if(free){
+      if(!wasFree)freeTime.value='';
+      wasFree=true;
+      syncFreePickup();
+    }else{
+      if(!wasFree&&valid.some(x=>x.slot===old))slotSelect.value=old;
+      wasFree=false;
+      freeTime.value='';
+      $('send').disabled=demo||!cfg.settings.open||busy||!valid.length||!Object.keys(cart).length;
+    }
   };
 
   const cartNotice=el('p',undefined,'schedule-note');
@@ -1513,7 +1549,7 @@ if(isAdmin){
 
       msg(
         'result',
-        'Choisis un créneau compatible avec ton panier.',
+        'Choisis une heure ou un créneau compatible avec ton panier.',
         true
       );
 
@@ -2035,7 +2071,7 @@ if(isAdmin){
 
     if(!compatibleSlots().some(s=>s.slot===$('slot').value)){
 
-      msg('result','Choisis un créneau compatible.',true);
+      msg('result','Choisis une heure ou un créneau compatible.',true);
 
       return;
 
