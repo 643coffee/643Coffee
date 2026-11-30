@@ -2490,6 +2490,134 @@ if(isAdmin){
 // ===== Fin de la gestion des catégories =====
 
 // Démarrage client après installation de tous les modules.
+// ===== Connexion administrateur persistante =====
+if(isAdmin && !demo){
+  const authStorageKey='coffee643_admin_session_v1';
+  const rawApi=api;
+  let rememberAdmin=false,refreshPromise=null,authEpoch=0;
+  let signingOut=false,restoringAdmin=false;
+  const loginForm=$('loginform');
+  const loginButton=loginForm.querySelector('button');
+  const rememberCheckbox=el('input');
+  rememberCheckbox.type='checkbox';
+  rememberCheckbox.checked=true;
+  const rememberLabel=el('label');
+  rememberLabel.append(rememberCheckbox,document.createTextNode(' Rester connectée sur cet appareil'));
+  loginButton.before(rememberLabel);
+  loginButton.before(el('p','À utiliser uniquement sur tes appareils personnels.','muted'));
+  const authError=(message,status)=>Object.assign(new Error(message),{status});
+  const lockAuth=fn=>navigator.locks?.request
+    ? navigator.locks.request(authStorageKey,fn) : fn();
+  function readStored(){
+    try{const x=JSON.parse(localStorage.getItem(authStorageKey)||'null');
+      return x&&typeof x.access_token==='string'&&typeof x.refresh_token==='string'&&Number.isFinite(x.expires_at)?x:null;
+    }catch{return null;}
+  }
+  function removeStored(){try{localStorage.removeItem(authStorageKey);}catch{}}
+  function saveStored(){
+    if(!rememberAdmin||!session)return;
+    try{localStorage.setItem(authStorageKey,JSON.stringify({access_token:session.access_token,refresh_token:session.refresh_token,expires_at:session.expires_at}));}
+    catch{rememberAdmin=false;msg('adminmsg','Le navigateur ne permet pas de mémoriser la connexion.',true);}
+  }
+  function normalizeAuth(x){
+    if(!x||typeof x.access_token!=='string'||typeof x.refresh_token!=='string')throw Error('Session invalide.');
+    const expires=Number(x.expires_at)||Math.floor(Date.now()/1000)+Number(x.expires_in);
+    if(!Number.isFinite(expires))throw Error('Durée de session invalide.');
+    return {access_token:x.access_token,refresh_token:x.refresh_token,expires_at:expires};
+  }
+  function clearAdmin(message=''){
+    authEpoch++;session=null;rememberAdmin=false;removeStored();orderList=[];
+    $('orders').replaceChildren();$('editor').replaceChildren();
+    $('manage').hidden=true;$('login').hidden=false;
+    $('password').value='';msg('adminmsg',message,!!message);
+  }
+  async function authRequest(path,body,access){
+    const r=await fetch(URL_SB+path,{method:'POST',headers:{apikey:KEY_SB,'Content-Type':'application/json',...(access?{Authorization:'Bearer '+access}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(15000)});
+    const data=await r.json().catch(()=>null);
+    if(!r.ok)throw authError(data?.msg||data?.message||'Connexion indisponible.',r.status);
+    return data;
+  }
+  async function ensureAdminToken(){
+    if(!session||signingOut)throw authError('Connecte-toi de nouveau.',401);
+    if(refreshPromise)return refreshPromise;
+    const epoch=authEpoch;
+    refreshPromise=lockAuth(async()=>{
+      if(!session||authEpoch!==epoch||signingOut)throw authError('Session terminée.',401);
+      if(rememberAdmin){
+        const saved=readStored();
+        if(!saved){clearAdmin('Session terminée. Reconnecte-toi.');throw authError('Session terminée.',401);}
+        if(saved.refresh_token!==session.refresh_token)Object.assign(session,saved);
+      }
+      if(session.expires_at>Date.now()/1000+90)return;
+      try{
+        const data=normalizeAuth(await authRequest('/auth/v1/token?grant_type=refresh_token',{refresh_token:session.refresh_token}));
+        if(authEpoch!==epoch||!session||signingOut)throw authError('Session terminée.',401);
+        Object.assign(session,data);saveStored();
+      }catch(e){
+        if(authEpoch===epoch&&[400,401,403].includes(e.status))clearAdmin('Session expirée. Reconnecte-toi.');
+        throw e;
+      }
+    });
+    try{await refreshPromise;}finally{refreshPromise=null;}
+  }
+  // Every protected request gets a current token; financial writes are never retried automatically.
+  api=async function(path,opts={},auth=false){
+    if(auth)await ensureAdminToken();
+    return rawApi(path,opts,auth);
+  };
+  loginForm.onsubmit=async e=>{
+    e.preventDefault();if(restoringAdmin||signingOut||loginButton.disabled)return;
+    loginButton.disabled=true;
+    try{
+      authEpoch++;
+      session=normalizeAuth(await authRequest('/auth/v1/token?grant_type=password',{email:$('email').value,password:$('password').value}));
+      $('password').value='';
+      // Verify administrator access using the existing protected configuration read.
+      rememberAdmin=false;
+      await readAdmin();
+      rememberAdmin=rememberCheckbox.checked;
+      if(rememberAdmin)saveStored();else removeStored();
+      showAdmin();
+    }catch(e){clearAdmin('Connexion refusée ou momentanément indisponible.');}
+    finally{loginButton.disabled=false;}
+  };
+  $('logout').onclick=async()=>{
+    if(signingOut)return;signingOut=true;
+    const current=session;
+    clearAdmin();loginButton.disabled=true;
+    try{await lockAuth(async()=>{
+      if(current?.access_token)await authRequest('/auth/v1/logout?scope=local',null,current.access_token);
+    });}catch{msg('adminmsg','Déconnectée de cet appareil. La révocation distante n’a pas pu être confirmée.',true);}
+    finally{signingOut=false;loginButton.disabled=false;}
+  };
+  window.addEventListener('storage',e=>{
+    if(e.key!==authStorageKey||!rememberAdmin)return;
+    if(!e.newValue){clearAdmin('Session fermée dans un autre onglet.');return;}
+    const saved=readStored();if(saved&&session)Object.assign(session,saved);
+  });
+  async function restoreAdmin(){
+    if(restoringAdmin||session||signingOut)return;
+    const saved=readStored();if(!saved)return;
+    restoringAdmin=true;loginButton.disabled=true;
+    msg('adminmsg','Reconnexion automatique…');
+    try{
+      session=saved;rememberAdmin=true;
+      await ensureAdminToken();
+      await readAdmin();showAdmin();
+    }catch(e){
+      if(session){session=null;rememberAdmin=false;}
+      // Keep the stored session after a temporary network outage, for retry on reload.
+      if([400,401,403].includes(e.status)||e.message==='Accès non autorisé')removeStored();
+      msg('adminmsg','Reconnexion impossible. Actualise la page ou reconnecte-toi.',true);
+    }finally{restoringAdmin=false;loginButton.disabled=false;}
+  }
+  document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState==='visible'&&session&&!signingOut)ensureAdminToken().catch(()=>{});
+  });
+  restoreAdmin();
+}
+// ===== Fin connexion persistante =====
+
 if(!isAdmin)loadPublic();
 })();
 </script>
