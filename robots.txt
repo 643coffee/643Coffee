@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+
+# Exploration publique pour la recherche ChatGPT.
+User-agent: OAI-SearchBot
+Allow: /
+
+Sitemap: https://www.643coffeeandco.fr/sitemap.xml
