@@ -1,0 +1,59 @@
+# TEMPLATE INACTIF. Ne placer dans .github/workflows/643-android-demo.yml
+# qu'après accord explicite pour exécution et accès public à l'APK de démo.
+name: 643 Coffee - APK de demonstration
+on:
+  push:
+    branches:
+      - mobile-app
+    paths:
+      - '.github/workflows/643-android-demo.yml'
+permissions:
+  contents: read
+jobs:
+  android-demo:
+    if: github.ref == 'refs/heads/mobile-app'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mobile-app
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: JDK
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Check Android SDK
+        run: |
+          test -d "${ANDROID_HOME}/platforms/android-36"
+          test -d "${ANDROID_HOME}/build-tools/36.0.0"
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+      - name: Test and compile
+        run: npm run android:debug
+      - name: Verify APK and checksum
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          mkdir -p dist-demo
+          cp "$APK" dist-demo/643-coffee-demo-debug.apk
+          cd dist-demo
+          sha256sum 643-coffee-demo-debug.apk > SHA256SUMS.txt
+      - name: Upload demo only
+        uses: actions/upload-artifact@v4
+        with:
+          name: 643-coffee-demo-debug
+          path: |
+            mobile-app/dist-demo/643-coffee-demo-debug.apk
+            mobile-app/dist-demo/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 1

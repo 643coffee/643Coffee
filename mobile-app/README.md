@@ -1,3 +1,9 @@
+# Contrôle de compilation — 7 décembre 2026
+
+17/17 tests Node.js réussis sur les fichiers vérifiés par SHA Git du commit cda8f0218bd0b8064f58eefe9be862554060e220. Compilation native toujours non exécutée. Le modèle GitHub Actions et sa procédure sont dans docs/compilation-distante.md ; ils sont inactifs et attendent une autorisation explicite de compiler et partager temporairement l'APK de démonstration sur le dépôt public.
+
+---
+
 # V0.3 — fidélité de démonstration et préparation Android
 
 Carte de fidélité fictive, 10 tampons par récompense fictive, attribution au statut prêt, prévention des doublons et remise à zéro locale. 13 assertions sur le modèle de fidélité ont réussi dans le moteur JavaScript ; suite Node ajoutée, non exécutée ici. Pas de fidélité réelle.
