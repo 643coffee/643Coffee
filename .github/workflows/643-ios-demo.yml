@@ -1,0 +1,70 @@
+# Compilation ponctuelle iOS de démonstration, sans signature ni compte Apple.
+name: 643 Coffee - iOS demonstration
+on:
+  push:
+    branches:
+      - mobile-app
+    paths:
+      - '.github/workflows/643-ios-demo.yml'
+permissions:
+  contents: read
+jobs:
+  ios-demo:
+    if: github.ref == 'refs/heads/mobile-app'
+    runs-on: macos-26
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile-app
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Check Xcode
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphonesimulator --show-sdk-version
+          xcrun --sdk iphoneos --show-sdk-version
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+      - name: Tests and offline client
+        run: |
+          npm test
+          npm run build:client
+          npx --no-install cap add ios --packagemanager SPM
+          npx --no-install cap sync ios
+      - name: Build iOS Simulator
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build-ios-simulator CODE_SIGNING_ALLOWED=NO build
+      - name: Build unsigned iPhone
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath build-ios-device CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Verify and package
+        run: |
+          SIM=build-ios-simulator/Build/Products/Debug-iphonesimulator/App.app
+          DEVICE=build-ios-device/Build/Products/Debug-iphoneos/App.app
+          test -s "$SIM/App"
+          test -s "$DEVICE/App"
+          test -s "$SIM/Info.plist"
+          test -s "$DEVICE/Info.plist"
+          mkdir -p dist-ios-demo
+          ditto -c -k --keepParent "$SIM" dist-ios-demo/643-coffee-ios-simulator.zip
+          ditto -c -k --keepParent "$DEVICE" dist-ios-demo/643-coffee-ios-unsigned.zip
+          cd dist-ios-demo
+          shasum -a 256 *.zip > SHA256SUMS.txt
+          printf '%s\n' 'DEMO OFFLINE - simulator bundle and unsigned device bundle. Not installable directly on iPhone. No real orders or payments. Not for App Store.' > README.txt
+      - name: Upload demo only
+        uses: actions/upload-artifact@v4
+        with:
+          name: 643-coffee-ios-demo
+          path: mobile-app/dist-ios-demo/
+          if-no-files-found: error
+          retention-days: 1
