@@ -1,3 +1,22 @@
+# V0.2 — client de démonstration autonome
+
+Prototype recommandé : catalogue SEED public, logo, favoris locaux, panier et suivi fictifs. Aucun code admin, identifiant serveur ou appel réseau de commande dans le client V0.2. Le catalogue est indicatif, non actualisé ; les options, horaires et capacités ne sont pas simulés. La fidélité réelle reste à définir.
+
+Depuis mobile-app :
+```sh
+npm install
+npm test
+npm run build:client
+npx cap add android
+npx cap sync android
+npx cap open android
+```
+Si android existe, omettre cap add. Sur macOS/Xcode, remplacer android par ios. Le bouton de notification locale nécessite une permission et un appareil compilé ; il n'est pas un push serveur. Le contrôleur de retour SumUp Browser + App est préparé séparément, non importé dans le bundle de démo. Exige backend de recette, statut serveur, essais retour/annulation. 18 assertions JS exécutées sur données source et doubles de test. Test URL et suite Node fournis mais non exécutés dans cet environnement (objet URL indisponible dans le moteur de contrôle) ; aucun build natif ni test physique. Aucun déploiement.
+
+Sources : https://capacitorjs.com/docs/v8/apis/browser ; https://capacitorjs.com/docs/v8/apis/app ; https://capacitorjs.com/docs/v8/apis/local-notifications
+
+---
+
 # 643 Coffee & Co — prototype mobile (7 décembre 2026)
 
 **Non publiable en l'état.** Base technique Capacitor 8. Branche mobile-app, isolée de main. Identifiant provisoire. Ne pas utiliser pour des commandes, paiements ou données réelles.
