@@ -7,3 +7,6 @@ ios/
 *.p12
 *.mobileprovision
 .env*
+
+assets/
+www-client-tmp/

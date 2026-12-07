@@ -1,3 +1,13 @@
+# V0.3 — fidélité de démonstration et préparation Android
+
+Carte de fidélité fictive, 10 tampons par récompense fictive, attribution au statut prêt, prévention des doublons et remise à zéro locale. 13 assertions sur le modèle de fidélité ont réussi dans le moteur JavaScript ; suite Node ajoutée, non exécutée ici. Pas de fidélité réelle.
+
+Compilation locale manuelle : Node 22+, Android Studio 2025.2.1+, SDK Android configuré. Depuis mobile-app : npm install, npm run assets:prepare, npm run android:debug. Ce script lance les tests, construit le client hors ligne, initialise/synchronise Capacitor et demande un APK debug. Non exécuté jusqu'au bout : SDK absent et accès npm indisponible dans l'environnement de travail. Aucun APK produit. La préparation du logo ne remplace pas la génération des icônes/splash natives. Aucun workflow automatisé, déploiement ou dépense.
+
+Voir docs/recette.md pour les exigences d'intégration sécurisée de Supabase, SumUp, push et fidélité. Sources : https://capacitorjs.com/docs/v8/getting-started/environment-setup ; https://capacitorjs.com/docs/v8/guides/splash-screens-and-icons ; https://www.npmjs.com/package/@capacitor/local-notifications
+
+---
+
 # V0.2 — client de démonstration autonome
 
 Prototype recommandé : catalogue SEED public, logo, favoris locaux, panier et suivi fictifs. Aucun code admin, identifiant serveur ou appel réseau de commande dans le client V0.2. Le catalogue est indicatif, non actualisé ; les options, horaires et capacités ne sont pas simulés. La fidélité réelle reste à définir.

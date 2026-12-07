@@ -1,7 +1,7 @@
 {
   "name": "643-coffee-mobile-prototype",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -12,7 +12,9 @@
     "test": "node --test test/*.test.mjs",
     "prepare:client": "node scripts/prepare-client.mjs",
     "bundle:client": "esbuild src/client.js --bundle --format=iife --outfile=www/client.js",
-    "build:client": "npm run prepare:client && npm run bundle:client"
+    "build:client": "npm run prepare:client && npm run bundle:client",
+    "assets:prepare": "node scripts/prepare-assets.mjs",
+    "android:debug": "node scripts/android-debug.mjs"
   },
   "dependencies": {
     "@capacitor/core": "^8.0.0",
@@ -21,7 +23,7 @@
     "@capacitor/browser": "^8.0.0",
     "@capacitor/share": "^8.0.0",
     "@capacitor/app": "^8.0.0",
-    "@capacitor/local-notifications": "^8.3.0"
+    "@capacitor/local-notifications": "8.3.1"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.0.0",

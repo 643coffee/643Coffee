@@ -1,0 +1,5 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {freshLoyalty,cleanLoyalty,loyaltyStatus,creditDemo,redeemDemo} from '../src/loyalty.js';
+test('seules commandes fictives prêtes',()=>{const s=freshLoyalty();assert.equal(creditDemo(s,{id:'DEMO-ABC123',status:'paid'}),s);assert.equal(creditDemo(s,{id:'REAL-ABC123',status:'ready'}),s);assert.equal(creditDemo(s,{id:'DEMO-ABC123',status:'cancelled'}),s)});
+test('idempotence',()=>{let s=creditDemo(freshLoyalty(),{id:'DEMO-ABC123',status:'ready'});assert.equal(s.credited.length,1);assert.equal(creditDemo(s,{id:'DEMO-ABC123',status:'ready'}),s)});
+test('10 tampons et échange unique',()=>{let s=freshLoyalty();for(let i=0;i<10;i++)s=creditDemo(s,{id:'DEMO-X'+String(i).padStart(6,'0'),status:'ready'});assert.equal(loyaltyStatus(s).rewards,1);s=redeemDemo(s);assert.equal(loyaltyStatus(s).rewards,0);assert.throws(()=>redeemDemo(s))});
+test('stockage invalide nettoyé',()=>{assert.deepEqual(cleanLoyalty({credited:['DEMO-ABC123','DEMO-ABC123','bad'],redeemed:99}),{credited:['DEMO-ABC123'],redeemed:0})});
